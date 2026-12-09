@@ -47,6 +47,15 @@ for (const financialsVisible of [false, true]) {
   const bootstrapped = visibleCalculatorData(stored, financialsVisible, true);
   browser.quoteOptionDefs = JSON.parse(bootstrapped[defKey]);
   browser.quotes = parsedRows(bootstrapped).map((row) => browser.recomputeSavedQuote(browser.normalizeQuoteLocation(row)));
+  const currentExpected = structuredClone(browser.quoteChoiceSnapshot(optionId));
+  assert.ok(currentExpected.rows.every(row => !Object.hasOwn(row, 'salespersonGstRegistered')),
+    'Rendering saved financials no longer materializes an inferred GST flag');
+  const currentRemove = applyQuoteArrange(stored, {
+    action: 'removeRow', optionId, rowId: firstId, saveId: 'current_saved_gst_remove', expected: currentExpected,
+  }, financialsVisible, 1000);
+  assert.ok(!('error' in currentRemove), currentRemove.error);
+  // Older open tabs still materialize the root flag. Keep their compatibility coverage.
+  browser.quotes.forEach(row => { row.salespersonGstRegistered = browser.salespersonGstRegistered(row); });
   const expected = structuredClone(browser.quoteChoiceSnapshot(optionId));
   assert.deepEqual(expected.rows.map((row) => row.salespersonGstRegistered), [!financialsVisible, false],
     "The masked browser cannot infer from hidden commission fields, but both modes see the saved state flag");

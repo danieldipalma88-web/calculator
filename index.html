@@ -11813,9 +11813,10 @@ function savedQuoteStoredRebate(r){
   if(Math.abs(productRebate)>0.0001) return productRebate;
   return numbers.length?numbers[0]:0;
 }
-function recomputeSavedQuote(r){
-  // Won jobs keep their agreed commission even if the account's terms change.
-  if(r.wonAt && r.salespersonCommissionInc!==undefined && r.salespersonCommissionInc!==null && r.salespersonCommissionInc!=='' && Number.isFinite(Number(r.salespersonCommissionInc))) return r;
+function recomputeSavedQuote(r,recalculate=false){
+  // Rendering keeps saved financials, including restricted server projections without private rates.
+  // Only explicit price edits recalculate drafts; won jobs always keep their agreed commission.
+  if((r.wonAt || !recalculate) && r.salespersonCommissionInc!==undefined && r.salespersonCommissionInc!==null && r.salespersonCommissionInc!=='' && Number.isFinite(Number(r.salespersonCommissionInc))) return r;
   const unitInc=Number(r.unitInc)||0;
   const unitEx=unitInc/1.1;
   const labour=Number(r.labour)||0;
@@ -11945,7 +11946,7 @@ function applyEvenDistribution(){
         }
       }
     }
-    recomputeSavedQuote(r);
+    recomputeSavedQuote(r,true);
     touchQuoteRow(r,syncUpdatedAt);
   });
   persistQuotes();
@@ -13551,7 +13552,7 @@ function applyCurrentOptionDistribution(beforeRender){
         }
       }
     }
-    recomputeSavedQuote(r);
+    recomputeSavedQuote(r,true);
     touchQuoteRow(r,syncUpdatedAt);
   });
   const details=[];
