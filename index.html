@@ -3679,66 +3679,78 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard #multiIndoorSection .multiSplitPanelHead{border-color:#ded1eb}
 #multiSplitTrialCard .sectionTitle{font-size:20px;font-weight:600;line-height:1.3;display:flex;align-items:center;margin:0 0 20px;color:#1d1d1f}
 #multiSplitTrialCard .multiSplitSetupHeader .sectionTitle{margin:0}
-#multiSplitTrialCard .multiSplitSetupHeader{margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid #eceef0}
+#multiSplitTrialCard .multiSplitSetupHeader{margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid #eceef0}
 #multiSplitTrialCard .multiWorkspaceSection>.sectionTitle{padding-bottom:18px;border-bottom:1px solid #eceef0}
 #multiSplitTrialCard .multiSectionNumber{display:none}
-#multiSplitTrialCard label,#multiSplitTrialCard .multiSplitIndoorFact span{letter-spacing:0;font-size:12px;line-height:1.4;text-transform:none;font-weight:500;color:#5f6570}
+#multiSplitTrialCard label,#multiSplitTrialCard .multiSplitIndoorFact span{letter-spacing:0;font-size:14px;line-height:20px;text-transform:none;font-weight:500;color:#4b5563}
+#multiSplitTrialCard label{display:block;margin-bottom:8px}
 #multiSplitTrialCard input,#multiSplitTrialCard select{border-radius:8px;min-width:0;border-color:#b9c9d9;background:#fff;box-shadow:inset 0 1px 2px #0f172a08}
 #multiSplitTrialCard input:focus,#multiSplitTrialCard select:focus{border-color:#0f766e;box-shadow:0 0 0 3px #0f766e24}
-#multiSplitTrialCard .modelSearchControl{border-color:#b9c9d9;background:#fff;border-radius:8px;box-shadow:0 1px 2px #0f172a0a}
+#multiSplitTrialCard .modelSearchControl{height:44px;border-color:#b9c9d9;background:#fff;border-radius:8px;box-shadow:0 1px 2px #0f172a0a}
 #multiSplitTrialCard .modelSearchControl:focus-within{outline:2px solid #0f766e;outline-offset:2px}
 #multiSplitTrialCard button.secondary{background:#edf3f8;border:1px solid #b9cbdc;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9;min-height:44px}
 #multiSplitTrialCard button:focus-visible{outline:3px solid #0f766e;outline-offset:3px}
 #multiSplitTrialCard button:enabled:active{transform:translateY(1px);box-shadow:inset 0 2px 4px #0f172a24}
 #multiSplitTrialCard button:disabled{transform:none;box-shadow:none;cursor:not-allowed;opacity:.55}
-#multiSplitTrialCard .modelSearchControl input{font-size:14px}
+#multiSplitTrialCard .modelSearchControl input{font-size:14px;height:42px}
+#multiSplitTrialCard .modelSearchToggle{height:42px;min-height:42px}
+#multiSplitTrialCard select:not(.modelSearchNative){height:44px;font-size:14px}
+#multiSplitTrialCard button,#multiSplitTrialCard input,#multiSplitTrialCard select{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+#multiSplitTrialCard button:enabled:hover{filter:brightness(.97)}
 #multiSplitTrialCard .modelRequestLink{font-size:12px;font-weight:600}
 #multiSplitTrialCard .row2{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
-#multiSplitTrialCard .multiSplitProductMeta{grid-template-columns:minmax(0,1fr) 168px;gap:16px;margin-top:12px;align-items:center}
-#multiSplitTrialCard .multiSplitPriceCell{padding:8px;background:#fff;border-radius:6px}
-#multiSplitTrialCard .multiSplitPriceCell.priceMissing{background:#fff;border-color:#d8e3ef}
+#multiSplitTrialCard .multiEquipmentFields{display:grid;grid-template-columns:minmax(120px,.7fr) minmax(0,1.6fr) 152px;gap:16px;align-items:start}
+#multiSplitTrialCard .multiEquipmentFields>div{min-width:0}
+#multiSplitTrialCard .multiSplitProductMeta{display:block;margin-top:24px;padding-top:16px;border-top:1px solid #ccdcf0}
+#multiSplitTrialCard .multiSplitFactStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#multiSplitTrialCard .multiSplitPriceCell{padding:0;background:transparent;border:0;border-radius:0}
+#multiSplitTrialCard .multiSplitPriceCell.priceMissing{background:transparent;border:0}
 #multiSplitTrialCard .multiSplitPriceCell.priceMissing span{color:#5f6570}
-#multiSplitTrialCard .multiPriceOptional{display:block;color:#6e747d;font-size:10px;font-weight:400;line-height:1.4;text-transform:none;letter-spacing:0}
+#multiSplitTrialCard .multiPriceOptional{display:block;margin-top:8px;color:#5f6570;font-size:12px;font-weight:400;line-height:18px;text-transform:none;letter-spacing:0}
 #multiSplitTrialCard .multiSplitPriceInput::placeholder{color:#6e747d;font-size:12px;font-weight:400;opacity:1}
 #multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceCostField.priceMissing label{color:#5f6570}
 #multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceCostField.priceMissing input{border-color:#d8e3ef;background:#f8fafc;color:#1d1d1f;box-shadow:none}
 #multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceMissingMessage{display:none}
-#multiSplitTrialCard .multiSplitPriceCell>span{font-size:11px;font-weight:700}
 #multiSplitTrialCard .multiSplitPriceHint{display:none}
 #multiSplitTrialCard .multiSplitFact{border:0;padding:0}
-#multiSplitTrialCard .multiSplitFact span{font-size:11px;text-transform:none;color:#6e747d;font-weight:500}
-#multiSplitTrialCard .multiSplitFact strong{font-size:16px;font-weight:600}
-#multiSplitTrialCard .multiSplitSelected{margin:8px 0 0;padding:0;border:0}
-#multiSplitTrialCard .multiSplitSelected .selectedHeader{font-size:13px}
-#multiSplitTrialCard .multiSplitSelected .tiny{font-size:11px}
-#multiSplitTrialCard .multiSplitPanelHead{margin-bottom:8px;padding-bottom:18px;border-bottom:1px solid #eceef0}
+#multiSplitTrialCard .multiSplitFact span{font-size:12px;line-height:18px;text-transform:none;color:#5f6570;font-weight:500}
+#multiSplitTrialCard .multiSplitFact strong{display:block;margin-top:8px;font-size:16px;line-height:22px;font-weight:600}
+#multiSplitTrialCard .multiSplitPanelHead{margin-bottom:0;padding-bottom:16px;border-bottom:1px solid #eceef0}
 #multiSplitTrialCard .multiSplitPanelHead .sectionTitle{margin-bottom:8px}
 #multiSplitTrialCard #multiSplitLimitHint{font-size:12px}
 #multiSplitTrialCard .multiSplitIndoorRows{border-top:0}
-#multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 148px 180px;gap:12px;padding:14px 0;align-items:center}
-#multiSplitTrialCard .multiSplitIndoorRowTop{margin-bottom:6px;gap:6px;flex-wrap:wrap}
+#multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 136px 176px;gap:16px;padding:24px 0;align-items:start}
+#multiSplitTrialCard .multiSplitIndoorRowTop{grid-column:1/-1;margin:0;gap:8px;flex-wrap:wrap;align-items:baseline}
 #multiSplitTrialCard .multiSplitIndoorBadge{padding:0;background:none;border-radius:0;min-height:0;letter-spacing:0;font-size:12px;text-transform:none;font-weight:600;color:#343b46}
-#multiSplitTrialCard .multiSplitIndoorSeries{font-size:11px;white-space:normal;color:#6e747d}
-#multiSplitTrialCard .multiSplitIndoorRowMain>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#multiSplitTrialCard .multiSplitIndoorFacts{display:flex;gap:12px;margin-top:5px}
+#multiSplitTrialCard .multiSplitIndoorSeries{font-size:12px;line-height:18px;white-space:normal;color:#5f6570}
+#multiSplitTrialCard .multiSplitIndoorFacts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
 #multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact{padding:0;border:0;display:flex;gap:4px;align-items:baseline}
-#multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact span{font-size:10px;text-transform:none;font-weight:500}
-#multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact strong{font-size:11px;margin:0}
-#multiSplitTrialCard .multiSplitIndoorPrice{padding:6px;border:1px solid transparent;border-radius:6px;min-width:0}
+#multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact span{font-size:12px;line-height:18px;text-transform:none;font-weight:400}
+#multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact strong{font-size:12px;line-height:18px;margin:0}
+#multiSplitTrialCard .multiSplitIndoorPrice{padding:0;border:0;border-radius:0;min-width:0}
 #multiSplitTrialCard .multiSplitIndoorPrice.priceMissing{border-color:transparent;background:none}
-#multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:128px 44px;gap:8px}
-#multiSplitTrialCard .multiSplitQtyControl{grid-template-columns:44px 38px 44px;gap:1px;border:0;background:transparent;overflow:visible;border-radius:6px}
-#multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:44px;width:44px;border:1px solid #b9cbdc;border-radius:6px;background:#edf3f8;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
+#multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:124px 44px;gap:8px;align-items:end}
+#multiSplitTrialCard .multiSplitQtyControl{grid-template-columns:44px 36px 44px;gap:0;border:0;background:transparent;overflow:visible;border-radius:8px}
+#multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:44px;width:44px;border:1px solid #b9cbdc;border-radius:8px;background:#edf3f8;box-shadow:0 1px 2px #0f172a0d,inset 0 1px 0 #ffffffd9}
+#multiSplitTrialCard .multiSplitQtyControl button:first-child{border-radius:8px 0 0 8px}
+#multiSplitTrialCard .multiSplitQtyControl button:last-child{border-radius:0 8px 8px 0}
+#multiSplitTrialCard .multiSplitQtyValue{height:44px;display:flex;align-items:center;justify-content:center;border-top:1px solid #b9cbdc;border-bottom:1px solid #b9cbdc;background:#fff;font-size:14px;font-weight:600}
 #multiSplitTrialCard .multiSplitQtyControl button:disabled{background:#e9edf2;border-color:#d4dde6;color:#778698;opacity:.65;box-shadow:none}
-#multiSplitTrialCard .multiSplitRemoveButton{background:#fff1f2;border-color:#e4b4bb;color:#a52237}
-#multiSplitTrialCard .multiSplitPriceInput{height:40px;font-size:14px;appearance:textfield}
+#multiSplitTrialCard .multiSplitRemoveButton{display:flex;align-items:center;justify-content:center;background:#fff;border-color:#d6c8d4;color:#845565;box-shadow:0 1px 2px #0f172a0d}
+#multiSplitTrialCard .multiSplitRemoveButton:hover{background:#fff1f2;border-color:#e4b4bb;color:#a52237}
+#multiSplitTrialCard .multiSplitPriceEditor{height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #b9c9d9;border-radius:8px;background:#fff;box-shadow:inset 0 1px 2px #0f172a08}
+#multiSplitTrialCard .multiSplitPriceEditor:focus-within{border-color:#0f766e;box-shadow:0 0 0 3px #0f766e24}
+#multiSplitTrialCard .multiSplitPriceEditor>span{font-size:14px;color:#5f6570}
+#multiSplitTrialCard .multiSplitPriceInput{height:42px;padding:0;border:0;border-radius:0;font-size:14px;font-weight:500;appearance:textfield;background:transparent;box-shadow:none;outline:none}
+#multiSplitTrialCard .multiSplitPriceInput:focus{box-shadow:none;outline:none}
 #multiSplitTrialCard .multiSplitPriceInput::-webkit-inner-spin-button{appearance:none}
-#multiSplitTrialCard .multiAddHead{margin-top:12px;min-height:44px;border:1px solid #b9cbdc;border-radius:8px;background:#edf3f8;color:#0f675f;font-weight:700}
-#multiSplitTrialCard .multiSplitCapacityFeedback{margin-top:14px;padding:12px 0 0}
+#multiSplitTrialCard .multiAddHead{margin-top:16px;min-height:44px;border:1px solid #b9cbdc;border-radius:8px;background:#edf3f8;color:#0f675f;font-weight:600}
+#multiSplitTrialCard .multiSplitCapacityFeedback{margin-top:24px;padding:16px 0 0}
+#multiSplitTrialCard .multiSplitCapacityGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 #multiSplitTrialCard .multiSplitProgressTrack{height:4px}
-#multiSplitTrialCard .multiSplitProgressHead{display:block;font-size:11px}
-#multiSplitTrialCard .multiSplitProgressHead strong{display:block;margin-top:3px}
-#multiSplitTrialCard .multiSplitCapacityMessage{font-size:11px;margin-top:8px}
+#multiSplitTrialCard .multiSplitProgressHead{display:grid;grid-template-rows:auto 1fr;gap:8px;font-size:12px;line-height:18px;margin-bottom:8px}
+#multiSplitTrialCard .multiSplitProgressHead strong{display:block;margin:0;font-size:14px;line-height:20px;font-weight:600}
+#multiSplitTrialCard .multiSplitCapacityMessage{font-size:12px;line-height:18px;margin-top:16px}
 #multiSplitTrialCard .multiInstallGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:end}
 #multiSplitTrialCard .installTabs{margin:0;gap:8px;padding:0;background:transparent;border-radius:8px}
 #multiSplitTrialCard .installTabs button{min-height:44px;padding:10px 8px;font-size:12px;border-radius:8px;background:#edf3f8;border:1px solid #b9cbdc;color:#273d56;font-weight:700;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
@@ -3751,6 +3763,10 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .labourInstallerOption{border-radius:8px;min-height:44px;background:#edf3f8;border-color:#b9cbdc;color:#273d56;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
 #multiSplitTrialCard .labourInstallerOption.active{background:#152138;border-color:#152138;color:#fff;box-shadow:0 3px 6px #0f172a24,inset 0 1px 0 #ffffff1a}
 #multiSplitTrialCard .labourInstallerStatus{font-size:11px}
+#multiSplitTrialCard #multiInstallSection .row3{gap:16px}
+#multiSplitTrialCard #multiInstallSection .row3 input{height:44px;font-size:14px}
+#multiSplitTrialCard #multiUnitPriceInc[readonly]{background:#eef2f6;color:#475569;border-color:#d4dde6;box-shadow:none}
+#multiSplitTrialCard .multiInstallCostRow{margin-top:16px}
 #multiSplitTrialCard .multiSplitQuoteStack{display:grid;gap:20px;align-content:start;min-width:0}
 #multiSplitTrialCard .multiSplitRebateSlot:empty{display:none}
 #multiSplitTrialCard .multiSplitSummaryCard{position:static;padding:22px;border:1px solid #e0e3e7;border-radius:18px;box-shadow:0 6px 18px #0f172a0d;max-height:none;overflow:visible}
@@ -3771,9 +3787,10 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard #multiInstallSection .moneyStepper input{appearance:textfield}
 #multiSplitTrialCard #multiInstallSection .moneyStepper input::-webkit-inner-spin-button{appearance:none}
 #multiSplitTrialCard .multiResetPrice{background:none;color:#d7e3f3;font-size:11px;padding:6px 0;min-height:36px;text-decoration:underline;border-radius:0}
-#multiSplitTrialCard .summaryLine{display:grid;grid-template-columns:minmax(0,1fr) max-content;padding:6px 0;gap:12px;font-size:12px;align-items:baseline}
+#multiSplitTrialCard .summaryLine{display:grid;grid-template-columns:minmax(0,1fr) max-content;padding:8px 0;gap:16px;font-size:13px;line-height:20px;align-items:baseline}
 #multiSplitTrialCard .summaryLine>span{min-width:0;overflow-wrap:anywhere}
 #multiSplitTrialCard .summaryLine>strong{font-size:13px;white-space:nowrap;text-align:right;overflow-wrap:normal;max-width:none}
+#multiSplitTrialCard .summaryLine>strong,#multiSplitTrialCard input[type=number],#multiSplitTrialCard .multiSplitFact strong{font-variant-numeric:tabular-nums}
 #multiSplitTrialCard .multiCostOverview{margin:8px 0}
 #multiSplitTrialCard .multiRebateProminent{padding:22px;border:1px solid #b8dbcb;border-radius:18px;background:#eff9f3;min-width:0;box-shadow:0 6px 18px #0f172a0d}
 #multiSplitTrialCard .multiRebateProminent .sectionTitle{margin-bottom:20px;color:#185d45}
@@ -3837,16 +3854,21 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
   #multiSplitTrialCard .sectionTitle{font-size:18px}
   #multiSplitTrialCard .modelSearchControl input{font-size:16px}
   #multiSplitTrialCard .row2,#multiSplitTrialCard .multiInstallGrid{grid-template-columns:1fr;gap:12px}
-  #multiSplitTrialCard .multiSplitProductMeta{grid-template-columns:1fr;gap:10px}
-  #multiSplitTrialCard .multiSplitPriceCell{padding:8px}
-  #multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 180px;gap:10px}
+  #multiSplitTrialCard .multiEquipmentFields{grid-template-columns:minmax(0,1fr);gap:16px}
+  #multiSplitTrialCard .multiSplitFactStrip{gap:12px}
+  #multiSplitTrialCard .multiSplitFact span{display:block;min-height:36px}
+  #multiSplitTrialCard .multiSplitFact strong{font-size:14px}
+  #multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 176px;gap:16px 12px}
   #multiSplitTrialCard .multiSplitIndoorRowMain{grid-column:1/-1}
-  #multiSplitTrialCard .multiSplitIndoorPrice{padding:4px;align-self:end}
+  #multiSplitTrialCard .multiSplitIndoorPrice{padding:0;align-self:start}
   #multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact:last-child{grid-column:auto}
-  #multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:128px 44px}
-  #multiSplitTrialCard .multiSplitPriceInput{height:44px;font-size:16px}
+  #multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:124px 44px}
+  #multiSplitTrialCard .multiSplitPriceInput{height:42px;font-size:16px}
+  #multiSplitTrialCard #multiInstallSection .row3 input,#multiSplitTrialCard select:not(.modelSearchNative){font-size:16px}
+  #multiSplitTrialCard .multiSplitIndoorPrice>label{font-size:12px;white-space:nowrap}
   #multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:44px}
-  #multiSplitTrialCard .multiSplitCapacityGrid{gap:10px}
+  #multiSplitTrialCard .multiSplitCapacityGrid{gap:16px}
+  #multiSplitTrialCard .multiSplitProgressHead{grid-template-rows:36px 40px}
   #multiSplitTrialCard .row3{grid-template-columns:1fr;gap:12px}
   #multiSplitTrialCard #multiUnitPriceCostField{grid-column:1/-1}
   #multiSplitTrialCard .multiSplitSummaryCard{padding:16px}
@@ -3855,6 +3877,10 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 @media(max-width:380px){
   #multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr)}
   #multiSplitTrialCard .multiSplitIndoorControls{justify-self:end}
+}
+@media(prefers-reduced-motion:reduce){
+  #multiSplitTrialCard button,#multiSplitTrialCard input,#multiSplitTrialCard select,#multiSplitTrialCard .multiSplitProgressFill{transition:none}
+  #multiSplitTrialCard .sectionLoadingSpinner{animation:none}
 }
 @media(max-width:800px){
   body.multiWorkspaceActive #standardFloatingActionBar{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:0;background:#fff;border-top:1px solid #c9dcd6;box-shadow:0 -3px 12px #173c3412;padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center}
@@ -3983,24 +4009,31 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
     </aside>
   </div>
   <div class="multiSplitTrialCard multiWorkspace" id="multiSplitTrialCard">
+    <!-- Lucide trash-2, lucide-static v0.468.0, ISC License.
+    Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part
+    of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+    Permission to use, copy, modify, and/or distribute this software for any
+    purpose with or without fee is hereby granted, provided that the above
+    copyright notice and this permission notice appear in all copies.
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+    WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+    ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+    ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+    OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE. -->
     <div class="multiWorkspaceHeading"><h2>Multi-head system</h2><button class="secondary" type="button" onclick="openDrawer()">View Quotes</button></div>
     <div class="multiSplitPageGrid">
       <main class="multiSplitMainStack">
         <section class="multiWorkspaceSection" id="multiOutdoorSection" aria-labelledby="multiOutdoorTitle">
           <div class="multiSplitSetupHeader"><h3 id="multiOutdoorTitle" class="sectionTitle"><span class="multiSectionNumber">1</span>Outdoor unit</h3><button class="modelRequestLink" type="button" onclick="openModelRequestModal('multi')" aria-label="Can't find your system? Request a model" title="Can't find your system? Request a model">Request a model</button></div>
-          <div class="row2">
+          <div class="multiEquipmentFields">
             <div><label for="multiSplitBrand">Brand</label><select id="multiSplitBrand" onchange="populateMultiSplitOutdoors()"></select></div>
             <div><label for="multiSplitOutdoorSearchInput">Outdoor model</label><select id="multiSplitOutdoor" onchange="onMultiSplitOutdoorChange()"></select></div>
+            <div id="multiSplitOutdoorPriceChip" class="multiSplitPriceCell"><label for="multiSplitOutdoorPriceInput">Unit price inc GST</label><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiSplitOutdoorPriceInput" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="Outdoor unit price including GST, optional for rebate" aria-describedby="multiOutdoorPriceOptional" onchange="beginMultiSplitPriceEdit('outdoor',null,this.value)"></div><span id="multiOutdoorPriceOptional" class="multiPriceOptional">Optional for rebate</span><small class="multiSplitPriceHint">Enter a price to use it now, then choose whether to save it to this business.</small></div>
           </div>
           <div class="multiSplitProductMeta">
-            <div class="multiSplitFactStrip"><div class="multiSplitFact"><span>Outdoor capacity</span><strong id="multiSplitOutdoorCapacity">Select outdoor</strong></div><div class="multiSplitFact"><span>Max indoor heads</span><strong id="multiSplitMaxHeads">Select outdoor</strong></div></div>
-            <div id="multiSplitOutdoorPriceChip" class="multiSplitPriceCell"><span>Outdoor price inc GST<span class="multiPriceOptional">Optional for rebate</span></span><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiSplitOutdoorPriceInput" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="Outdoor unit price including GST, optional for rebate" onchange="beginMultiSplitPriceEdit('outdoor',null,this.value)"></div><small class="multiSplitPriceHint">Enter a price to use it now, then choose whether to save it to this business.</small></div>
-          </div>
-          <div class="selected multiSplitSelected">
-            <div class="selectedText">
-              <div class="selectedHeader"><strong id="multiSplitSelectedModel">Select an outdoor unit</strong></div>
-              <div class="tiny" id="multiSplitSelectedMeta">Choose a brand and outdoor unit, then add compatible indoor heads below.</div>
-            </div>
+            <div class="multiSplitFactStrip"><div class="multiSplitFact"><span>Cooling capacity</span><strong id="multiSplitOutdoorCapacity">Select outdoor</strong></div><div class="multiSplitFact"><span>Max indoor heads</span><strong id="multiSplitMaxHeads">Select outdoor</strong></div><div class="multiSplitFact"><span>Phase</span><strong id="multiSplitPhase">Select outdoor</strong></div></div>
           </div>
         </section>
         <section class="multiWorkspaceSection" id="multiIndoorSection" aria-labelledby="multiIndoorTitle">
@@ -4040,7 +4073,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
             <div><label for="multiLabour">Labour ex GST</label><input id="multiLabour" type="number" step="0.01" value="500"></div>
             <div><label for="multiPower">Electrical ex GST</label><input id="multiPower" type="number" step="0.01" value="500"></div>
           </div>
-          <div class="row3" style="margin-top:14px">
+          <div class="row3 multiInstallCostRow">
             <div><label for="multiMaterials">Materials inc GST</label><input id="multiMaterials" type="number" step="0.01" value="150"></div>
             <div><label for="multiMisc">Miscellaneous inc GST</label><input id="multiMisc" type="number" step="0.01" value="0"></div>
           </div>
@@ -6298,7 +6331,8 @@ function modelSearchDetails(select,option){
   const p=select.id==='product'&&option.value!==''?data()[Number(option.value)]:null;
   const text=option.textContent||'';
   const model=p?normaliseModelName(p.model):'';
-  return {label:model?`${text} - ${model}`:text,search:[text,model,...(p?rebateLookupModelCandidates(p.model):[])].join(' ')};
+  const multi=option.value===''?null:select.id==='multiSplitOutdoor'?MULTI_SPLIT_OUTDOORS[Number(option.value)]:/^multiSplitIndoorModel\d+$/.test(select.id)?ALL_MODELS_MULTI_INDOORS[Number(option.value)]:null;
+  return {label:model?`${text} - ${model}`:text,selectionLabel:multi?`${multi.model} / ${multi.capacity}`:'',search:[text,model,...(p?rebateLookupModelCandidates(p.model):[])].join(' ')};
 }
 function setupModelSearchPicker(select){
   if(!select) return;
@@ -6324,7 +6358,7 @@ function setupModelSearchPicker(select){
   for(const label of [...select.labels]) label.htmlFor=input.id;
   select.classList.add('modelSearchNative');select.tabIndex=-1;select.setAttribute('aria-hidden','true');
   let open=false,active=-1,visible=[],signature='',entries=[],optionNodes=[];
-  function selectedLabel(){return select.selectedOptions[0]?modelSearchDetails(select,select.selectedOptions[0]).label:'';}
+  function selectedLabel(){const details=select.selectedOptions[0]?modelSearchDetails(select,select.selectedOptions[0]):null;return details?(details.selectionLabel||details.label):'';}
   function close(){open=false;list.hidden=true;list.replaceChildren();input.value=selectedLabel();input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');}
   function activate(index){
     active=visible.length?Math.max(0,Math.min(index,visible.length-1)):-1;
@@ -10907,13 +10941,12 @@ function renderMultiSplitTrial(options){
   updateMultiSplitInstallTabs();
   if($('multiSplitOutdoorCapacity')) $('multiSplitOutdoorCapacity').textContent=outdoor?outdoor.capacity:'Select outdoor';
   if($('multiSplitMaxHeads')) $('multiSplitMaxHeads').textContent=outdoor?(maxHeads?String(maxHeads):'Not listed'):'Select outdoor';
+  if($('multiSplitPhase')) $('multiSplitPhase').textContent=outdoor?(outdoor.phase||'Not listed'):'Select outdoor';
   if($('multiSplitOutdoorPriceInput')) $('multiSplitOutdoorPriceInput').value=outdoor&&hasPositiveUnitPrice(outdoor.unitPriceInc)?Number(outdoor.unitPriceInc).toFixed(2):'';
   if($('multiSplitOutdoorPriceInput')) $('multiSplitOutdoorPriceInput').disabled=!outdoor;
   if($('multiSplitOutdoorPriceChip')) $('multiSplitOutdoorPriceChip').classList.toggle('priceMissing',!!outdoor&&!hasPositiveUnitPrice(outdoor.unitPriceInc));
   const outdoorSelect=$('multiSplitOutdoor');
   if(outdoor&&outdoorSelect&&outdoorSelect.selectedOptions&&outdoorSelect.selectedOptions[0]) outdoorSelect.selectedOptions[0].textContent=`${outdoor.capacity} - ${outdoor.series} - ${outdoor.model} - ${multiSplitPriceLabel(outdoor.unitPriceInc)}${outdoor.phase?` - ${outdoor.phase}`:''}`;
-  if($('multiSplitSelectedModel')) $('multiSplitSelectedModel').textContent=outdoor?outdoor.model:'Select an outdoor unit';
-  if($('multiSplitSelectedMeta')) $('multiSplitSelectedMeta').textContent=outdoor?`${outdoor.brand} ${outdoor.series} - ${outdoor.capacity} outdoor - ${multiSplitPriceLabel(outdoor.unitPriceInc)}${outdoor.phase?` - ${outdoor.phase}`:''}`:'Choose a brand and outdoor unit, then add compatible indoor heads below.';
   if($('multiSplitConnectedCapacity')){
     const heating=indoorItems.every(item=>Number(item.row.ratedHeatingCapacity)>0)?` / ${connectedHeatingCapacity.toFixed(1)}kW heat`:'';
     $('multiSplitConnectedCapacity').textContent=`${connectedCapacity.toFixed(1)}kW cool${heating}`;
@@ -10928,7 +10961,7 @@ function renderMultiSplitTrial(options){
   if($('multiSplitHeadCount')) $('multiSplitHeadCount').textContent=maxHeads?`${headCount} of ${maxHeads}`:String(headCount);
   if($('multiSplitLimitHint')){
     const capacityText=outdoor?`${connectedCapacity.toFixed(1)}kW connected against ${outdoor.capacity} outdoor`:'Choose an outdoor unit first.';
-    $('multiSplitLimitHint').textContent=outdoor?`Max ${maxHeads||'?'} indoor heads. ${capacityText}.`:capacityText;
+    $('multiSplitLimitHint').textContent=outdoor?`${maxHeads?`Up to ${maxHeads} indoor units`:'Head limit not listed'}. ${capacityText}.`:capacityText;
   }
   renderMultiSplitCapacityFeedback(outdoor,headCount,maxHeads,connectedCapacity);
   const compatible=multiSplitCompatibleIndoorIndexes(outdoor,{includeIndexes:multiSplitIndoorSelections.map(selection=>Number(selection.indoorIndex))});
@@ -10946,8 +10979,8 @@ function renderMultiSplitTrial(options){
       const ratedHeating=Number(row&&row.ratedHeatingCapacity)||0;
       const canIncrease=!maxHeads||headCount<maxHeads;
       return `<div class="multiSplitIndoorRow">
+        <div class="multiSplitIndoorRowTop"><span class="multiSplitIndoorBadge">Indoor unit ${rowIndex+1}</span><span class="multiSplitIndoorSeries">${htmlEscape(row&&row.series||'')}</span></div>
         <div class="multiSplitIndoorRowMain">
-          <div class="multiSplitIndoorRowTop"><span class="multiSplitIndoorBadge">Indoor head ${rowIndex+1}</span><span class="multiSplitIndoorSeries">${htmlEscape(row&&row.series||'')}</span></div>
           <label for="multiSplitIndoorModel${rowIndex}SearchInput">Indoor model</label>
           <select id="multiSplitIndoorModel${rowIndex}" data-model-search aria-label="Indoor head ${rowIndex+1} model" onchange="updateMultiSplitIndoorRow(${rowIndex},'indoorIndex',this.value)">${options}</select>
           <div class="multiSplitIndoorFacts">
@@ -10955,10 +10988,10 @@ function renderMultiSplitTrial(options){
             <div class="multiSplitIndoorFact"><span>Heating</span><strong>${ratedHeating?ratedHeating.toFixed(1)+'kW':'Not rated'}</strong></div>
           </div>
         </div>
-        <div class="multiSplitIndoorPrice${hasPositiveUnitPrice(row&&row.unitPriceInc)?'':' priceMissing'}"><label for="multiIndoorPrice${rowIndex}">Price inc GST<span class="multiPriceOptional">Optional for rebate</span></label><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiIndoorPrice${rowIndex}" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="${htmlEscape(row&&row.model||`Indoor head ${rowIndex+1}`)} price including GST, optional for rebate" value="${hasPositiveUnitPrice(row&&row.unitPriceInc)?Number(row.unitPriceInc).toFixed(2):''}" onchange="beginMultiSplitPriceEdit('indoor',${Number(selection.indoorIndex)},this.value)"></div></div>
+        <div class="multiSplitIndoorPrice${hasPositiveUnitPrice(row&&row.unitPriceInc)?'':' priceMissing'}"><label for="multiIndoorPrice${rowIndex}">Unit price inc GST</label><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiIndoorPrice${rowIndex}" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="${htmlEscape(row&&row.model||`Indoor head ${rowIndex+1}`)} price including GST, optional for rebate" aria-describedby="multiIndoorPriceOptional${rowIndex}" value="${hasPositiveUnitPrice(row&&row.unitPriceInc)?Number(row.unitPriceInc).toFixed(2):''}" onchange="beginMultiSplitPriceEdit('indoor',${Number(selection.indoorIndex)},this.value)"></div><span id="multiIndoorPriceOptional${rowIndex}" class="multiPriceOptional">Optional for rebate</span></div>
         <div class="multiSplitIndoorControls">
           <div><label>Quantity</label><div class="multiSplitQtyControl"><button type="button" aria-label="Decrease indoor head ${rowIndex+1} quantity" onclick="adjustMultiSplitIndoorQty(${rowIndex},-1)"${qty<=1?' disabled':''}>-</button><span class="multiSplitQtyValue">${qty}</span><button type="button" aria-label="Increase indoor head ${rowIndex+1} quantity" onclick="adjustMultiSplitIndoorQty(${rowIndex},1)"${canIncrease?'':' disabled'}>+</button></div></div>
-          <button class="multiSplitRemoveButton" type="button" title="Remove indoor head" aria-label="Remove indoor head ${rowIndex+1}" onclick="removeMultiSplitIndoorRow(${rowIndex})">x</button>
+          <button class="multiSplitRemoveButton" type="button" title="Remove indoor unit" aria-label="Remove indoor head ${rowIndex+1}" onclick="removeMultiSplitIndoorRow(${rowIndex})"><svg class="lucide lucide-trash-2" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
         </div>
       </div>`;
     }).join('') || '<div class="sub" style="padding:14px 0">No indoor heads selected. Add an indoor head to continue.</div>';

@@ -3,42 +3,60 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-// Exact release before the presentation-only rebate change.
-const baseline = execFileSync('git', ['show', 'c348dcd13980f8325598abd7b0f92e25aae845a5:index.html'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }).replace(/\r\n/g, '\n');
+// Published release before the local multi-head finishing pass.
+const baseline = execFileSync('git', ['show', '8389c331eb5259b51da29adcff7884f2872c0e90:index.html'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }).replace(/\r\n/g, '\n');
 const candidate = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const scripts = (html) => [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join('\n');
 const parse = (html) => ts.createSourceFile('calculator.js', scripts(html), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 const before = parse(baseline), after = parse(candidate);
-const presentation = after.statements.filter((node) => ts.isFunctionDeclaration(node) && node.name.text === 'initializeMultiSplitRebateLayout');
-assert.equal(presentation.length, 1);
-const functionText = presentation[0].getText(after);
-assert.doesNotMatch(functionText, /fetch|XMLHttpRequest|setTimeout|setInterval|calculate|persist|localStorage|renderMultiSplit|addToQuote/, 'Layout must not calculate, save, poll or fetch');
-const filtered = after.statements.filter((node) => node !== presentation[0] && node.getText(after) !== 'initializeMultiSplitRebateLayout();');
-// Specify every permitted presentation edit rather than exempting whole functions.
+
+// Allow rearranged HTML, but every dynamic row value, price expression and
+// action argument must remain identical. Only two helper-text IDs are new.
+function indoorTemplate(source) {
+  const clean = source
+    .replace(' aria-describedby="multiIndoorPriceOptional${rowIndex}"', '')
+    .replace(' id="multiIndoorPriceOptional${rowIndex}"', '');
+  const tree = ts.createSourceFile('render.js', clean, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const templates = [];
+  function visit(node) {
+    if (ts.isReturnStatement(node) && node.expression && ts.isTemplateExpression(node.expression) && node.expression.head.text.startsWith('<div class="multiSplitIndoorRow">')) templates.push(node.expression);
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+  assert.equal(templates.length, 1, 'Exactly one indoor row template');
+  const template = templates[0];
+  assert.doesNotMatch(template.getText(tree), /<script|on[a-z]+="(?!(?:updateMultiSplitIndoorRow|beginMultiSplitPriceEdit|adjustMultiSplitIndoorQty|removeMultiSplitIndoorRow)\()/, 'Only the existing control handlers');
+  return {
+    expressions: template.templateSpans.map((span) => span.expression.getText(tree)),
+    code: clean.slice(0, template.getStart(tree)) + '__INDOOR_PRESENTATION__' + clean.slice(template.end),
+  };
+}
 const uiChanges = {
-  multiSplitPriceLabel: (s) => s.replace("'Price not set'", "'Price not entered'"),
-  renderMultiSplitFinancials: (s) => s.replaceAll("'Price required'", "'Pending prices'"),
-  updateQuotePriceValidationUi: (s) => s
-    .replace('Price missing for ${formatPriceModelList(multiMissing)}. Equipment prices must be added before this system can be quoted.', 'Equipment prices required for this quote: ${formatPriceModelList(multiMissing)}.')
-    .replace('  if(multiSplitViewActive()){', "  if(!multiPriceMissing && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');\n  if(multiPriceMissing && $('multiFinalInc')) $('multiFinalInc').placeholder='Quote price pending';\n  if(multiSplitViewActive()){")
-    .replace('button.disabled=!readiness.ok;', 'button.disabled=multiSplitRebateLoading||(!readiness.ok&&!readiness.priceMissing);'),
-  updateMultiSplitRebateFreshness: (s) => s
-    .replace('function updateMultiSplitRebateFreshness(state){', "function updateMultiSplitRebateFreshness(state){\n  if(multiSplitRebateLoading) state='loading';\n  if(state==='loading' && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');")
-    .replace('addButton.disabled=!readiness.ok;', 'addButton.disabled=multiSplitRebateLoading||(!readiness.ok&&!readiness.priceMissing);'),
+  modelSearchDetails: (s) => s
+    .replace("  return {label:", "  const multi=option.value===''?null:select.id==='multiSplitOutdoor'?MULTI_SPLIT_OUTDOORS[Number(option.value)]:/^multiSplitIndoorModel\\d+$/.test(select.id)?ALL_MODELS_MULTI_INDOORS[Number(option.value)]:null;\n  return {label:")
+    .replace(':text,search:', ":text,selectionLabel:multi?`${multi.model} / ${multi.capacity}`:'',search:"),
+  setupModelSearchPicker: (s) => s.replace(
+    "function selectedLabel(){return select.selectedOptions[0]?modelSearchDetails(select,select.selectedOptions[0]).label:'';}",
+    "function selectedLabel(){const details=select.selectedOptions[0]?modelSearchDetails(select,select.selectedOptions[0]):null;return details?(details.selectionLabel||details.label):'';}"),
   renderMultiSplitTrial: (s) => s
-    .replace('  const preserveRebate=!!(options&&options.preserveRebate);', "  const preserveRebate=!!(options&&options.preserveRebate);\n  if(!preserveRebate && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');")
-    .replace('Price inc GST</label>', 'Price inc GST<span class="multiPriceOptional">Optional for rebate</span></label>')
-    .replace('inputmode="decimal" aria-label=', 'inputmode="decimal" placeholder="Not entered" aria-label=')
-    .replace('price including GST" value=', 'price including GST, optional for rebate" value='),
-  showMultiSplitReadinessMessage: (s) => s.replace('  if(readiness.priceMissing){', "  if(readiness.priceMissing){\n    if($('multiSplitTrialCard')) $('multiSplitTrialCard').classList.add('quotePriceAttempted');"),
+    .replace("  if($('multiSplitOutdoorPriceInput'))", "  if($('multiSplitPhase')) $('multiSplitPhase').textContent=outdoor?(outdoor.phase||'Not listed'):'Select outdoor';\n  if($('multiSplitOutdoorPriceInput'))")
+    .split('\n').filter((line) => !line.includes("if($('multiSplitSelectedModel'))") && !line.includes("if($('multiSplitSelectedMeta'))")).join('\n')
+    .replace('`Max ${maxHeads||\'?\'} indoor heads. ${capacityText}.`', "`${maxHeads?`Up to ${maxHeads} indoor units`:'Head limit not listed'}. ${capacityText}.`"),
 };
-assert.equal(filtered.length, before.statements.length);
-for (let i = 0; i < filtered.length; i++) {
+assert.equal(after.statements.length, before.statements.length, 'No new top-level executable statements, listeners or requests');
+for (let i = 0; i < before.statements.length; i++) {
   const node = before.statements[i], name = ts.isFunctionDeclaration(node) ? node.name.text : '';
   const original = node.getText(before);
-  const expected = uiChanges[name] ? uiChanges[name](original) : original;
+  let expected = uiChanges[name] ? uiChanges[name](original) : original;
+  let actual = after.statements[i].getText(after);
   if (uiChanges[name]) assert.notEqual(expected, original, `Explicit UI changes applied: ${name}`);
-  assert.equal(filtered[i].getText(after), expected, `Unchanged calculations, data, guards and non-approved logic: ${name || i}`);
+  if (name === 'renderMultiSplitTrial') {
+    const previousRow = indoorTemplate(expected), currentRow = indoorTemplate(actual);
+    assert.deepEqual(currentRow.expressions, previousRow.expressions, 'All dynamic indoor values and control arguments unchanged');
+    expected = previousRow.code;
+    actual = currentRow.code;
+  }
+  assert.equal(actual, expected, `Unchanged calculations, data, guards and non-approved logic: ${name || i}`);
 }
 
 const start = '<div class="multiSplitTrialCard', end = '<div class="allModelsCard';
@@ -46,6 +64,6 @@ const withoutMulti = (html) => html.slice(0, html.indexOf(start)) + html.slice(h
 const withoutStylesAndScripts = (html) => html.replace(/<style[^>]*>[\s\S]*?<\/style>|<script[^>]*>[\s\S]*?<\/script>/g, '');
 assert.equal(withoutStylesAndScripts(withoutMulti(candidate)), withoutStylesAndScripts(withoutMulti(baseline)), 'All markup outside multi-head is unchanged');
 const css = (html) => [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]).join('\n');
-const scoped = (html) => css(html).split('\n').filter((line) => !/^#multiSplitTrialCard(?: |:not\(\.quotePriceAttempted\) )/.test(line.trim())).join('\n');
+const scoped = (html) => css(html).split('\n').filter((line) => !/^#multiSplitTrialCard(?: |:not\(\.quotePriceAttempted\) )/.test(line.trim())).join('\n').replace('@media(prefers-reduced-motion:reduce){\n}\n', '');
 assert.equal(scoped(candidate), scoped(baseline), 'All CSS changes are scoped to the multi-head workspace');
-console.log(`PASS: ${before.statements.length - Object.keys(uiChanges).length} script statements unchanged; six functions have only specified UI edits; formulas, save/quote guards, other pages and catalogue unchanged.`);
+console.log(`PASS: ${before.statements.length - Object.keys(uiChanges).length} script statements unchanged; only specified display edits in three functions; formulas, quote guards, other pages and catalogue unchanged.`);

@@ -8,8 +8,8 @@ import { startCalculatorQa, qaModels } from './qa-calculator-server.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-const baseline = execFileSync('git', ['show', 'c348dcd13980f8325598abd7b0f92e25aae845a5:index.html'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
-const output = resolve('outputs/multi-rebate-layout-20261209');
+const baseline = execFileSync('git', ['show', '8389c331eb5259b51da29adcff7884f2872c0e90:index.html'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
+const output = resolve('outputs/multi-head-finishing-20261209');
 await mkdir(output, { recursive: true });
 const textIs = (page, id, value) => page.locator(id).filter({ hasText: value }).waitFor({ state: 'attached' });
 async function click(locator) {
@@ -71,7 +71,7 @@ async function run(label, width) {
       assert.equal(await page.locator('#multiSplitTrialCard .multiPriceOptional').count(), 2);
       assert.match(await page.locator('#multiSplitOutdoorPriceInput').getAttribute('aria-label'), /optional for rebate/);
       assert.match(await page.locator('#multiIndoorPrice0').getAttribute('aria-label'), /optional for rebate/);
-      assert.equal(await page.locator('#multiSplitOutdoorPriceChip').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+      assert.equal(await page.locator('#multiSplitOutdoorPriceChip .multiSplitPriceEditor').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
     }
     if (label === 'candidate') qa.faults.delayRebateMs = 1200;
     await click(page.locator('#multiSplitQuickRebateBtn'));
@@ -135,7 +135,7 @@ async function run(label, width) {
       await page.waitForLoadState('networkidle');
       const eventsBefore = structuredClone(qa.events);
       await page.evaluate(() => { window.qaRebateNode = document.getElementById('multiSplitRebatePanel'); });
-      for (const size of [1440, 390, 360, 1100, 1101, width]) {
+      for (const size of [1440, 390, 360, 640, 641, 768, 1100, 1101, width]) {
         await postcode.focus();
         await page.setViewportSize({ width: size, height: 1000 });
         const slot = size > 1100 ? 'multiSplitDesktopRebateSlot' : 'multiSplitMobileRebateSlot';
@@ -145,6 +145,38 @@ async function run(label, width) {
         assert.equal(await page.evaluate(() => window.qaRebateNode === document.getElementById('multiSplitRebatePanel')), true, 'Same live controls after resizing');
         assert.equal(await page.evaluate(() => document.activeElement.id), 'multiSplitPostcode', 'Focus retained across layout changes');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `No horizontal overflow at ${size}`);
+        const aligned = await page.evaluate(() => {
+          const rect = (selector) => {
+            const r = document.querySelector(selector).getBoundingClientRect();
+            return { top: r.top, left: r.left, right: r.right, height: r.height, width: r.width };
+          };
+          return {
+            brand: rect('#multiSplitBrand'), outdoor: rect('#multiOutdoorSection .modelSearchControl'),
+            outdoorPrice: rect('#multiSplitOutdoorPriceChip .multiSplitPriceEditor'),
+            indoor: rect('#multiSplitIndoorRows .modelSearchControl'),
+            indoorPrice: rect('#multiSplitIndoorRows .multiSplitPriceEditor'),
+            quantity: rect('#multiSplitIndoorRows .multiSplitQtyControl'),
+            minus: rect('#multiSplitIndoorRows .multiSplitQtyControl button:first-child'),
+            count: rect('#multiSplitIndoorRows .multiSplitQtyValue'),
+            plus: rect('#multiSplitIndoorRows .multiSplitQtyControl button:last-child'),
+            remove: rect('#multiSplitIndoorRows .multiSplitRemoveButton'),
+            facts: [...document.querySelectorAll('.multiSplitFact strong')].map((e) => e.getBoundingClientRect().top),
+            tracks: [...document.querySelectorAll('.multiSplitProgressTrack')].map((e) => e.getBoundingClientRect().top),
+          };
+        });
+        const same = (a, b, label) => assert.ok(Math.abs(a - b) < 1, `${label} aligned at ${size}: ${a}, ${b}`);
+        if (size > 640) {
+          same(aligned.brand.top, aligned.outdoor.top, 'Outdoor fields');
+          same(aligned.outdoor.top, aligned.outdoorPrice.top, 'Outdoor price');
+          same(aligned.indoor.top, aligned.indoorPrice.top, 'Indoor model and price');
+        }
+        if (size > 380) same(aligned.indoorPrice.top, aligned.quantity.top, 'Indoor price and quantity');
+        same(aligned.quantity.top, aligned.remove.top, 'Remove and quantity');
+        same(aligned.minus.right, aligned.count.left, 'Joined quantity left');
+        same(aligned.count.right, aligned.plus.left, 'Joined quantity right');
+        same(aligned.tracks[0], aligned.tracks[1], 'Capacity indicators');
+        for (const fact of aligned.facts) same(fact, aligned.facts[0], 'Outdoor facts');
+        for (const key of ['brand', 'outdoor', 'outdoorPrice', 'indoor', 'indoorPrice', 'quantity', 'remove']) assert.ok(aligned[key].height >= 44, `${key} height at ${size}`);
         const order = await page.evaluate(() => {
           const ids = ['multiIndoorSection', 'multiSplitRebatePanel', 'multiInstallSection'];
           return ids.map((id) => [...document.querySelectorAll('[id]')].indexOf(document.getElementById(id)));
@@ -155,6 +187,22 @@ async function run(label, width) {
       assert.deepEqual(qa.events, eventsBefore, 'Responsive relocation triggers no calculation or save');
       assert.deepEqual(qa.snapshot(), beforeResize, 'Responsive relocation changes no stored data');
       assert.equal(await page.locator('#multiSplitQuickRebateBtn').count(), 1);
+      assert.equal(await page.locator('#multiSplitSelectedModel').count(), 0, 'No duplicate selected-model block');
+      assert.equal(await page.locator('#multiSplitPhase').textContent(), 'Single phase');
+      assert.match(await page.locator('#multiSplitOutdoorSearchInput').inputValue(), /^MON2H05B1LA \/ 5\.4kW$/);
+      assert.equal(await head.inputValue(), 'HINRPX25M / 2.5kW');
+      assert.equal(await page.locator('.multiSplitRemoveButton .lucide-trash-2[aria-hidden=true]').count(), 1);
+      const eventsBeforeSearch = structuredClone(qa.events);
+      const snapshotBeforeSearch = structuredClone(qa.snapshot());
+      await head.fill('wall');
+      assert.match(await page.locator('#multiSplitIndoorModel0SearchList').textContent(), /Wall Mounted/);
+      await head.press('Escape');
+      assert.equal(await head.inputValue(), 'HINRPX25M / 2.5kW', 'Escape restores concise selected label');
+      assert.deepEqual(qa.events, eventsBeforeSearch, 'Searching is local, with no new backend calls');
+      assert.deepEqual(qa.snapshot(), snapshotBeforeSearch, 'Unselected search cannot modify quotes/prices');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await page.locator('#multiSplitQuickRebateBtn').evaluate((e) => getComputedStyle(e).transitionDuration), '0s');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       const geometry = await page.locator('#multiSplitRebatePanel').evaluate((panel) => {
         const button = panel.querySelector('button#multiSplitQuickRebateBtn').getBoundingClientRect();
         const amount = panel.querySelector('#multiSplitRebateValue');
@@ -180,7 +228,7 @@ async function run(label, width) {
           increase: style('#multiSplitTrialCard .multiSplitQtyControl button:last-child'),
           decrease: style('#multiSplitTrialCard .multiSplitQtyControl button:first-child'),
           remove: style('#multiSplitTrialCard .multiSplitRemoveButton'),
-          priceInput: style('#multiSplitOutdoorPriceInput'),
+          priceInput: style('#multiSplitOutdoorPriceChip .multiSplitPriceEditor'),
         };
       });
       assert.equal(controlStyles.price.background, 'rgb(21, 37, 61)');
@@ -200,9 +248,10 @@ async function run(label, width) {
       assert.ok(controlStyles.increase.opacity < 1);
       assert.equal(controlStyles.priceInput.background, 'rgb(255, 255, 255)');
       await page.locator('#multiSplitOutdoorPriceInput').focus();
-      await waitFor(() => page.locator('#multiSplitOutdoorPriceInput').evaluate((element) => getComputedStyle(element).borderColor === 'rgb(15, 118, 110)'), 'Visible field focus state after the existing transition');
+      await waitFor(() => page.locator('#multiSplitOutdoorPriceChip .multiSplitPriceEditor').evaluate((element) => getComputedStyle(element).borderColor === 'rgb(15, 118, 110)'), 'Visible field focus state after the existing transition');
       await page.locator('#multiSplitRebateTitle').click();
       await page.locator('#multiSplitTechnicalDetails').evaluate((element) => { element.open = false; });
+      await page.waitForFunction(() => !document.querySelector('.toast.show'));
       await page.locator('#multiSplitTrialCard').screenshot({ path: resolve(output, `multi-head-${width}.png`) });
       await page.locator('#multiSplitRebatePanel').screenshot({ path: resolve(output, `rebate-${width}.png`) });
     }
@@ -212,6 +261,17 @@ async function run(label, width) {
     const rows = qa.snapshot().rows;
     assert.deepEqual(rows.find((row) => row.id === sentinel.id), sentinel);
     assert.equal(qa.snapshot().raw.installerManagedPricesV1, storedPrices);
+    if (label === 'candidate') {
+      const saved = structuredClone(qa.snapshot());
+      await click(page.getByRole('button', { name: 'Decrease indoor head 1 quantity' }));
+      await click(page.locator('#multiSplitAddHeadBtn'));
+      assert.equal(await page.locator('.multiSplitIndoorRow').count(), 2, 'Add creates a second independent indoor row');
+      await click(page.getByRole('button', { name: 'Remove indoor head 2', exact: true }));
+      assert.equal(await page.locator('.multiSplitIndoorRow').count(), 1, 'Trash removes only the intended draft indoor row');
+      await click(page.getByRole('button', { name: 'Increase indoor head 1 quantity' }));
+      assert.equal(await page.locator('.multiSplitQtyValue').textContent(), '2');
+      assert.deepEqual(qa.snapshot(), saved, 'Equipment edits cannot mutate already-saved quotes or stored prices');
+    }
     assert.deepEqual(errors, []);
     assert.deepEqual(external, [], 'No request leaves the local fixture server');
     return { result, calls, unpricedResult, unpricedCalls, quote: financials(rows.find((row) => row.id !== sentinel.id)) };

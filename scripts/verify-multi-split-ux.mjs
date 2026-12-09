@@ -48,7 +48,8 @@ assert.match(html, /\.multiSplitSetupHeader \.modelRequestLink\{[^}]*min-height:
 assert.match(html, /class="multiSplitProductMeta"/, "Multi-head setup must use its own compact metadata layout.");
 assert.match(html, /class="multiSplitFactStrip"/, "Capacity and head-limit facts must be grouped in a compact strip.");
 assert.match(html, /class="multiSplitPriceCell"/, "The editable outdoor price must remain visible in its own compact cell.");
-assert.match(html, /\.multiSplitPriceInput\{height:44px;font-size:16px\}/, "The outdoor price input must stay touch-sized on mobile.");
+assert.match(html, /\.multiSplitPriceInput\{height:42px;font-size:16px\}/, "Mobile price text must prevent input zoom inside the 44px editor.");
+assert.match(html, /\.multiSplitPriceEditor\{height:44px/, "Price editors must stay touch-sized.");
 assert.match(html, /textContent=outdoor\?\(maxHeads\?String\(maxHeads\):'Not listed'\):'Select outdoor'/, "Unknown selected outdoor head limits must not be presented as an empty selection.");
 assert.match(html, /beginMultiSplitPriceEdit\('indoor',\$\{Number\(selection\.indoorIndex\)\}/, "Each selected indoor model must have an editable per-unit price.");
 assert.match(html, /id="multiSplitPriceSaveModal"/, "Entered multi-head prices must offer an explicit account-save choice.");
