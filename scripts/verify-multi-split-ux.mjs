@@ -18,10 +18,12 @@ assert.ok(indoorBuilderPosition >= 0, "The indoor-unit builder must exist.");
 assert.ok(outdoorPosition >= 0 && indoorPosition > outdoorPosition, "Outdoor selection must precede indoor units.");
 assert.ok(indoorBuilderPosition > indoorPosition && costsPosition > indoorBuilderPosition, "Installation and costs must follow indoor selection.");
 assert.ok(summaryPosition > costsPosition, "The sticky financial summary must follow the main workflow in source order.");
-assert.ok(rebatePanelPosition > summaryPosition, "The compact government rebate must sit in Price & profit.");
+assert.ok(rebatePanelPosition > costsPosition && rebatePanelPosition < summaryPosition, "The desktop government rebate must precede Price & profit in its own section.");
+const mobileRebatePosition = html.indexOf('id="multiSplitMobileRebateSlot"');
+assert.ok(mobileRebatePosition > indoorBuilderPosition && mobileRebatePosition < costsPosition, "The mobile rebate slot must follow indoor units and precede installation costs.");
 
 assert.doesNotMatch(html, /id="multiSplitCheckRebateBtn"/, "The duplicate rebate button must be removed.");
-assert.equal([...html.matchAll(/id="multiSplitQuickRebateBtn"/g)].length, 1, "Exactly one compact rebate action must remain.");
+assert.equal([...html.matchAll(/id="multiSplitQuickRebateBtn"/g)].length, 1, "Exactly one rebate action must remain.");
 assert.match(html, /id="multiSplitQuickRebateBtn"[^>]*onclick="calculateMultiSplitTrialRebate\(true\)"/, "The retained rebate action must use the existing calculation handler.");
 assert.doesNotMatch(html.slice(outdoorPosition, html.indexOf('id="allModelsCard"')), /Energy savings rebate|id="multiSplitHeadsList"/, "The giant rebate heading and duplicate selected-equipment list must be removed.");
 assert.match(html, /Price &amp; profit|Price & profit/, "The summary must have a Price & profit heading.");
@@ -74,7 +76,7 @@ assert.match(html, /const brand=canonicalMultiSplitHeadBrand\(rawBrand\)/, "Raw 
 assert.match(html, /function fetchVerifiedMultiSplitOutdoors\(brand\)/, "The quote builder must load current GEMS outdoor models.");
 assert.match(html, /function mergeVerifiedMultiSplitOutdoors\(brand,rows\)/, "Live outdoor models must be available to the quote builder.");
 assert.match(html, /function multiSplitCompatibleIndoorIndexes\(outdoor,options\)[\s\S]*ALL_MODELS_MULTI_INDOORS/, "The quote builder must use the complete verified head catalogue.");
-assert.match(html, /Equipment prices must be added before this system can be quoted/, "Zero-priced multi-head equipment must explain why quoting is blocked.");
+assert.match(html, /Equipment prices required for this quote:/, "Zero-priced multi-head equipment must explain why quoting is blocked when requested.");
 assert.match(html, /HINRPX25M:\[2\.6,3\.25\]/, "Rinnai PX rebate capacity must use manufacturer-rated cooling and heating values.");
 assert.match(html, /MON6H19B1TA',[0-9.]+,6/, "The 19kW Rinnai outdoor must support six indoor heads.");
 

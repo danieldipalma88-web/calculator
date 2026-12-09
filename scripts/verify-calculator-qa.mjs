@@ -280,6 +280,8 @@ async function rebateJourney(page, qa) {
 
   await setupMulti(page);
   await clickCentred(page.locator("#multiSplitQuickRebateBtn"));
+  await textIs(page, "#multiSplitRebateFreshness", "Rebate up to date");
+  await page.locator('#multiSplitTechnicalDetails > summary').click();
   await textIs(page, "#multiSplitCalculationSource", "Verified NSW backup");
   assert.ok(Number((await page.locator("#multiSplitRebateValue").innerText()).replace(/[$,]/g, "")) > 0);
 
@@ -319,6 +321,8 @@ async function multiOutageProbe(page, qa) {
     await page.locator("#multiSplitPriceUseOnce").click();
   }
   await clickCentred(page.locator("#multiSplitQuickRebateBtn"));
+  await textIs(page, "#multiSplitRebateFreshness", "Rebate up to date");
+  await page.locator('#multiSplitTechnicalDetails > summary').click();
   await textIs(page, "#multiSplitCalculationSource", "Verified NSW backup");
   const pricesBefore = qa.snapshot().raw.installerManagedPricesV1;
   const selectedPrices = await page.locator("#multiSplitOutdoorPriceInput").inputValue();
@@ -368,7 +372,9 @@ async function multiOutageProbe(page, qa) {
   qa.faults.delayRebateMs = 900;
   const late = page.waitForResponse((response) => response.url().endsWith("/qa/nsw-backup"));
   await clickCentred(page.locator("#multiSplitQuickRebateBtn"));
-  await page.locator(".multiSplitFinancialDetails > summary").click();
+  if (!await page.locator('#multiSplitTechnicalDetails').evaluate((element) => element.open)) {
+    await page.locator('#multiSplitTechnicalDetails > summary').click();
+  }
   await page.locator("#multiRebate").fill("123.45");
   await page.locator("#multiRebate").press("Tab");
   await late;

@@ -48,7 +48,7 @@ const multi = {
 export const qaModels = { split: split.Model_No, ducted: ducted.Model_No, multi: multi.Model_No };
 export const qaRates = controlledRates;
 
-export async function startCalculatorQa({ port = 0, largeHistory = false } = {}) {
+export async function startCalculatorQa({ port = 0, largeHistory = false, html } = {}) {
   const requestContext = new AsyncLocalStorage();
   const modules = new Map();
   const env = Object.create(process, { env: { value: Object.freeze({}) }, cwd: { value: () => root } });
@@ -125,7 +125,7 @@ export async function startCalculatorQa({ port = 0, largeHistory = false } = {})
       if (name === "node:fs/promises" && filename === resolve(root, "app/calculator/raw/route.ts")) {
         return { readFile: async (path, encoding) => {
           assert.equal(resolve(path), resolve(root, "index.html"));
-          return (await readFile(path, encoding))
+          return (html ?? await readFile(path, encoding))
             .replace("https://of-sfg-rac-prd.energy.nsw.gov.au/calculate", "/qa/nsw-primary")
             .replace("https://rebate-portal-nsw-backup.vercel.app/api/calculate", "/qa/nsw-backup")
             .replace("https://data.gov.au/data/api/3/action/datastore_search", "/qa/gems")

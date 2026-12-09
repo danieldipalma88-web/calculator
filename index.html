@@ -3670,21 +3670,39 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .multiWorkspaceHeading h2{font-size:22px;font-weight:600;margin:0;color:#1d1d1f}
 #multiSplitTrialCard .multiSplitPageGrid{grid-template-columns:minmax(0,1fr) 360px;gap:24px}
 #multiSplitTrialCard .multiSplitMainStack{display:grid;gap:20px;align-content:start;background:none;padding:0;border:0;border-radius:0;min-width:0}
-#multiSplitTrialCard .multiWorkspaceSection{padding:24px;border:1px solid #e0e3e7;background:#fff;border-radius:18px;min-width:0}
+#multiSplitTrialCard .multiWorkspaceSection{padding:24px;border:1px solid #e0e3e7;background:#fff;border-radius:18px;min-width:0;box-shadow:0 6px 18px #0f172a0d}
+#multiSplitTrialCard #multiOutdoorSection{background:#edf5ff;border-color:#bfd3ed}
+#multiSplitTrialCard #multiIndoorSection{background:#f4effa;border-color:#d7c8e8}
+#multiSplitTrialCard #multiOutdoorTitle{color:#245486}
+#multiSplitTrialCard #multiIndoorTitle{color:#684687}
+#multiSplitTrialCard #multiOutdoorSection .multiSplitSetupHeader{border-color:#ccdcf0}
+#multiSplitTrialCard #multiIndoorSection .multiSplitPanelHead{border-color:#ded1eb}
 #multiSplitTrialCard .sectionTitle{font-size:20px;font-weight:600;line-height:1.3;display:flex;align-items:center;margin:0 0 20px;color:#1d1d1f}
 #multiSplitTrialCard .multiSplitSetupHeader .sectionTitle{margin:0}
 #multiSplitTrialCard .multiSplitSetupHeader{margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid #eceef0}
 #multiSplitTrialCard .multiWorkspaceSection>.sectionTitle{padding-bottom:18px;border-bottom:1px solid #eceef0}
 #multiSplitTrialCard .multiSectionNumber{display:none}
 #multiSplitTrialCard label,#multiSplitTrialCard .multiSplitIndoorFact span{letter-spacing:0;font-size:12px;line-height:1.4;text-transform:none;font-weight:500;color:#5f6570}
-#multiSplitTrialCard input,#multiSplitTrialCard select{border-radius:8px;min-width:0;border-color:#d8dce2;background:#fafbfc}
-#multiSplitTrialCard .modelSearchControl{border-color:#d8dce2;background:#fafbfc;border-radius:8px}
+#multiSplitTrialCard input,#multiSplitTrialCard select{border-radius:8px;min-width:0;border-color:#b9c9d9;background:#fff;box-shadow:inset 0 1px 2px #0f172a08}
+#multiSplitTrialCard input:focus,#multiSplitTrialCard select:focus{border-color:#0f766e;box-shadow:0 0 0 3px #0f766e24}
+#multiSplitTrialCard .modelSearchControl{border-color:#b9c9d9;background:#fff;border-radius:8px;box-shadow:0 1px 2px #0f172a0a}
+#multiSplitTrialCard .modelSearchControl:focus-within{outline:2px solid #0f766e;outline-offset:2px}
+#multiSplitTrialCard button.secondary{background:#edf3f8;border:1px solid #b9cbdc;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9;min-height:44px}
+#multiSplitTrialCard button:focus-visible{outline:3px solid #0f766e;outline-offset:3px}
+#multiSplitTrialCard button:enabled:active{transform:translateY(1px);box-shadow:inset 0 2px 4px #0f172a24}
+#multiSplitTrialCard button:disabled{transform:none;box-shadow:none;cursor:not-allowed;opacity:.55}
 #multiSplitTrialCard .modelSearchControl input{font-size:14px}
 #multiSplitTrialCard .modelRequestLink{font-size:12px;font-weight:600}
 #multiSplitTrialCard .row2{grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr)}
 #multiSplitTrialCard .multiSplitProductMeta{grid-template-columns:minmax(0,1fr) 168px;gap:16px;margin-top:12px;align-items:center}
 #multiSplitTrialCard .multiSplitPriceCell{padding:8px;background:#fff;border-radius:6px}
-#multiSplitTrialCard .multiSplitPriceCell.priceMissing{background:#fff9e8}
+#multiSplitTrialCard .multiSplitPriceCell.priceMissing{background:#fff;border-color:#d8e3ef}
+#multiSplitTrialCard .multiSplitPriceCell.priceMissing span{color:#5f6570}
+#multiSplitTrialCard .multiPriceOptional{display:block;color:#6e747d;font-size:10px;font-weight:400;line-height:1.4;text-transform:none;letter-spacing:0}
+#multiSplitTrialCard .multiSplitPriceInput::placeholder{color:#6e747d;font-size:12px;font-weight:400;opacity:1}
+#multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceCostField.priceMissing label{color:#5f6570}
+#multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceCostField.priceMissing input{border-color:#d8e3ef;background:#f8fafc;color:#1d1d1f;box-shadow:none}
+#multiSplitTrialCard:not(.quotePriceAttempted) #multiUnitPriceMissingMessage{display:none}
 #multiSplitTrialCard .multiSplitPriceCell>span{font-size:11px;font-weight:700}
 #multiSplitTrialCard .multiSplitPriceHint{display:none}
 #multiSplitTrialCard .multiSplitFact{border:0;padding:0}
@@ -3697,7 +3715,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .multiSplitPanelHead .sectionTitle{margin-bottom:8px}
 #multiSplitTrialCard #multiSplitLimitHint{font-size:12px}
 #multiSplitTrialCard .multiSplitIndoorRows{border-top:0}
-#multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 148px 148px;gap:12px;padding:14px 0;align-items:center}
+#multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 148px 180px;gap:12px;padding:14px 0;align-items:center}
 #multiSplitTrialCard .multiSplitIndoorRowTop{margin-bottom:6px;gap:6px;flex-wrap:wrap}
 #multiSplitTrialCard .multiSplitIndoorBadge{padding:0;background:none;border-radius:0;min-height:0;letter-spacing:0;font-size:12px;text-transform:none;font-weight:600;color:#343b46}
 #multiSplitTrialCard .multiSplitIndoorSeries{font-size:11px;white-space:normal;color:#6e747d}
@@ -3707,57 +3725,71 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact span{font-size:10px;text-transform:none;font-weight:500}
 #multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact strong{font-size:11px;margin:0}
 #multiSplitTrialCard .multiSplitIndoorPrice{padding:6px;border:1px solid transparent;border-radius:6px;min-width:0}
-#multiSplitTrialCard .multiSplitIndoorPrice.priceMissing{border-color:#f6cf78;background:#fff9e8}
-#multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:108px 32px;gap:8px}
-#multiSplitTrialCard .multiSplitQtyControl{grid-template-columns:34px 38px 34px;border-radius:6px}
-#multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:40px;border-radius:5px}
+#multiSplitTrialCard .multiSplitIndoorPrice.priceMissing{border-color:transparent;background:none}
+#multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:128px 44px;gap:8px}
+#multiSplitTrialCard .multiSplitQtyControl{grid-template-columns:44px 38px 44px;gap:1px;border:0;background:transparent;overflow:visible;border-radius:6px}
+#multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:44px;width:44px;border:1px solid #b9cbdc;border-radius:6px;background:#edf3f8;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
+#multiSplitTrialCard .multiSplitQtyControl button:disabled{background:#e9edf2;border-color:#d4dde6;color:#778698;opacity:.65;box-shadow:none}
+#multiSplitTrialCard .multiSplitRemoveButton{background:#fff1f2;border-color:#e4b4bb;color:#a52237}
 #multiSplitTrialCard .multiSplitPriceInput{height:40px;font-size:14px;appearance:textfield}
 #multiSplitTrialCard .multiSplitPriceInput::-webkit-inner-spin-button{appearance:none}
-#multiSplitTrialCard .multiAddHead{margin-top:12px;min-height:40px;border:1px solid #d8dce2;border-radius:8px;background:#fff;color:#0f675f;font-weight:600}
+#multiSplitTrialCard .multiAddHead{margin-top:12px;min-height:44px;border:1px solid #b9cbdc;border-radius:8px;background:#edf3f8;color:#0f675f;font-weight:700}
 #multiSplitTrialCard .multiSplitCapacityFeedback{margin-top:14px;padding:12px 0 0}
 #multiSplitTrialCard .multiSplitProgressTrack{height:4px}
 #multiSplitTrialCard .multiSplitProgressHead{display:block;font-size:11px}
 #multiSplitTrialCard .multiSplitProgressHead strong{display:block;margin-top:3px}
 #multiSplitTrialCard .multiSplitCapacityMessage{font-size:11px;margin-top:8px}
 #multiSplitTrialCard .multiInstallGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:end}
-#multiSplitTrialCard .installTabs{margin:0;gap:4px;padding:4px;background:#eff1f4;border-radius:8px}
-#multiSplitTrialCard .installTabs button{min-height:36px;padding:8px;font-size:12px;border-radius:6px;background:transparent;color:#5f6570;font-weight:600}
-#multiSplitTrialCard .installTabs button.active{background:#fff;color:#1d1d1f;box-shadow:0 1px 3px #1d1d1f18}
+#multiSplitTrialCard .installTabs{margin:0;gap:8px;padding:0;background:transparent;border-radius:8px}
+#multiSplitTrialCard .installTabs button{min-height:44px;padding:10px 8px;font-size:12px;border-radius:8px;background:#edf3f8;border:1px solid #b9cbdc;color:#273d56;font-weight:700;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
+#multiSplitTrialCard .installTabs button.active{background:#152138;border-color:#152138;color:#fff;box-shadow:0 3px 6px #0f172a24,inset 0 1px 0 #ffffff1a}
 #multiSplitTrialCard .fieldLabelRow{flex-wrap:wrap;gap:4px}
 #multiSplitTrialCard .fieldPill{font-size:8px}
 #multiSplitTrialCard .labourInstallerChoice{margin:16px 0;background:none;border:0;padding:0}
 #multiSplitTrialCard .labourInstallerLabel{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;color:#5f6570}
 #multiSplitTrialCard .labourInstallerOptions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#multiSplitTrialCard .labourInstallerOption{border-radius:6px;min-height:40px}
-#multiSplitTrialCard .labourInstallerOption.active{background:#e9f6f0;border-color:#a2d7c2;color:#145e44}
+#multiSplitTrialCard .labourInstallerOption{border-radius:8px;min-height:44px;background:#edf3f8;border-color:#b9cbdc;color:#273d56;box-shadow:0 2px 4px #0f172a14,inset 0 1px 0 #ffffffd9}
+#multiSplitTrialCard .labourInstallerOption.active{background:#152138;border-color:#152138;color:#fff;box-shadow:0 3px 6px #0f172a24,inset 0 1px 0 #ffffff1a}
 #multiSplitTrialCard .labourInstallerStatus{font-size:11px}
-#multiSplitTrialCard .multiSplitSummaryCard{padding:22px;border:1px solid #e0e3e7;border-radius:18px;box-shadow:none;top:16px;max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:thin}
-#multiSplitTrialCard .multiCustomerPrice>label{color:#334155;text-transform:none;font-size:12px}
+#multiSplitTrialCard .multiSplitQuoteStack{display:grid;gap:20px;align-content:start;min-width:0}
+#multiSplitTrialCard .multiSplitRebateSlot:empty{display:none}
+#multiSplitTrialCard .multiSplitSummaryCard{position:static;padding:22px;border:1px solid #e0e3e7;border-radius:18px;box-shadow:0 6px 18px #0f172a0d;max-height:none;overflow:visible}
+#multiSplitTrialCard .multiCustomerPrice{padding:16px;border:1px solid #263a54;border-radius:12px;background:#15253d;box-shadow:0 5px 12px #0f172a26}
+#multiSplitTrialCard .multiCustomerPrice>label{color:#d7e3f3;text-transform:none;font-size:12px;font-weight:700}
 #multiSplitTrialCard .multiCustomerPriceControl{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px;align-items:center}
-#multiSplitTrialCard .multiCustomerPriceControl>button{height:46px;min-width:0;padding:0;font-size:11px;border-radius:6px}
-#multiSplitTrialCard .multiPriceInput{display:flex;gap:4px;align-items:center;border:1px solid #b7c8c4;border-radius:8px;padding:0 10px;min-width:0;background:#fafcfb}
-#multiSplitTrialCard .multiPriceInput>span{font-size:18px;color:#125b47}
+#multiSplitTrialCard .multiCustomerPriceControl>button{height:46px;min-width:0;padding:0;font-size:11px;border-radius:6px;background:#3b4f6a;border-color:#788ca6;color:#fff;box-shadow:0 2px 4px #08122033,inset 0 1px 0 #ffffff1f}
+#multiSplitTrialCard .multiCustomerPrice button:focus-visible{outline-color:#8ce1d7}
+#multiSplitTrialCard .multiPriceInput{display:flex;gap:4px;align-items:center;border:1px solid #71849e;border-radius:8px;padding:0 8px;min-width:0;background:#ffffff0a}
+#multiSplitTrialCard .multiPriceInput:focus-within{border-color:#8ce1d7;box-shadow:0 0 0 3px #8ce1d733}
+#multiSplitTrialCard .multiPriceInput>span{font-size:18px;color:#fff}
 #multiSplitTrialCard .multiPriceInput .moneyStepper{display:block;width:100%;min-width:0}
 #multiSplitTrialCard .multiPriceInput .moneyStepBtn{display:none}
-#multiSplitTrialCard #multiFinalInc{font-size:23px;font-weight:800;border:0;background:none;box-shadow:none;outline-offset:2px;height:48px;padding:0;width:100%;appearance:textfield}
+#multiSplitTrialCard #multiFinalInc{font-size:23px;font-weight:800;color:#fff;border:0;background:none;box-shadow:none;outline-offset:2px;height:48px;padding:0;width:100%;appearance:textfield}
 #multiSplitTrialCard #multiFinalInc::-webkit-inner-spin-button{appearance:none}
-#multiSplitTrialCard #multiFinalInc::placeholder{font-size:12px;font-weight:600}
+#multiSplitTrialCard #multiFinalInc::placeholder{font-size:11px;font-weight:500;color:#c9d6e6;opacity:1}
+#multiSplitTrialCard #multiFinalInc:disabled{color:#c9d6e6;-webkit-text-fill-color:#c9d6e6;opacity:1}
 #multiSplitTrialCard #multiInstallSection .moneyStepper input{appearance:textfield}
 #multiSplitTrialCard #multiInstallSection .moneyStepper input::-webkit-inner-spin-button{appearance:none}
-#multiSplitTrialCard .multiResetPrice{background:none;color:#526779;font-size:11px;padding:6px 0;text-decoration:underline;border-radius:0}
+#multiSplitTrialCard .multiResetPrice{background:none;color:#d7e3f3;font-size:11px;padding:6px 0;min-height:36px;text-decoration:underline;border-radius:0}
 #multiSplitTrialCard .summaryLine{display:grid;grid-template-columns:minmax(0,1fr) max-content;padding:6px 0;gap:12px;font-size:12px;align-items:baseline}
 #multiSplitTrialCard .summaryLine>span{min-width:0;overflow-wrap:anywhere}
 #multiSplitTrialCard .summaryLine>strong{font-size:13px;white-space:nowrap;text-align:right;overflow-wrap:normal;max-width:none}
 #multiSplitTrialCard .multiCostOverview{margin:8px 0}
-#multiSplitTrialCard .multiRebateCompact{padding:12px 0;border-top:1px solid #d6e2e8;border-bottom:1px solid #d6e2e8;border-radius:0;background:none}
-#multiSplitTrialCard .multiRebateAmount{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px}
-#multiSplitTrialCard .multiRebateAmount>strong{font-size:17px;color:#0f766e}
-#multiSplitTrialCard .multiRebateAction{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-#multiSplitTrialCard .multiRebateAction>button{padding:9px 10px;border-radius:6px;font-size:11px;min-height:36px}
-#multiSplitTrialCard .multiSplitRebateFreshness{border:0;border-radius:0;background:transparent;margin:0;padding:0;font-size:10px;min-height:0;flex:1}
+#multiSplitTrialCard .multiRebateProminent{padding:22px;border:1px solid #b8dbcb;border-radius:18px;background:#eff9f3;min-width:0;box-shadow:0 6px 18px #0f172a0d}
+#multiSplitTrialCard .multiRebateProminent .sectionTitle{margin-bottom:20px;color:#185d45}
+#multiSplitTrialCard .multiRebateInputs{display:grid;gap:14px}
+#multiSplitTrialCard .multiRebateInputs .installTabs{margin:0}
+#multiSplitTrialCard .multiRebateAmount{display:grid;gap:4px;margin-top:22px;font-size:13px;color:#426456}
+#multiSplitTrialCard .multiRebateAmount>strong{font-size:36px;font-weight:650;line-height:1.2;color:#126849;overflow-wrap:anywhere}
+#multiSplitTrialCard .multiRebateAction{display:grid;gap:14px;margin-top:8px}
+#multiSplitTrialCard .multiRebateAction>button{padding:12px;border:1px solid #075f59;border-radius:8px;font-size:13px;min-height:44px;width:100%;background:#0b746c;color:#fff;white-space:normal;box-shadow:0 3px 7px #075f5933,inset 0 1px 0 #ffffff30}
+#multiSplitTrialCard .multiRebateAction>button:disabled{opacity:.6}
+#multiSplitTrialCard .multiSplitRebateFreshness{border:0;border-radius:0;background:transparent;margin:0;padding:0;font-size:12px;min-height:0;color:#426456}
 #multiSplitTrialCard .multiSplitStatus{border-radius:6px;font-size:11px;margin-top:8px}
-#multiSplitTrialCard .multiSplitTechnicalDetails{border:0;margin:8px 0 0}
-#multiSplitTrialCard .multiSplitTechnicalDetails summary{padding:0;font-size:11px}
+#multiSplitTrialCard .multiSplitStatus:not(.error):not(.loading){display:none}
+#multiSplitTrialCard .multiSplitTechnicalDetails{border:0;border-top:1px solid #d3e5da;margin:16px 0 0;padding-top:12px}
+#multiSplitTrialCard .multiSplitTechnicalDetails summary{padding:4px 0;font-size:12px}
+#multiSplitTrialCard #multiSplitRebatePanel.dcceewEligible{background:#fff8db;border-color:#e6c45b}
 #multiSplitTrialCard .multiSplitRebateResults{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
 #multiSplitTrialCard .multiSplitRebateResult{padding:0;border:0;background:none;border-radius:0}
 #multiSplitTrialCard .multiSplitRebateResult strong{font-size:16px}
@@ -3770,9 +3802,9 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .quoteTargetControl button{padding:8px;font-size:11px;border-radius:6px}
 #multiSplitTrialCard .selectedQuoteNameBar{padding:5px 0;margin-top:4px;border:0;background:none;border-radius:0}
 #multiSplitTrialCard .selectedQuoteNameCopy{display:none}
-#multiSplitTrialCard .selectedQuoteNameBar>button{margin-left:auto;min-height:28px;background:none;padding:2px 0;color:#526779;text-decoration:underline}
+#multiSplitTrialCard .selectedQuoteNameBar>button{margin-left:auto;min-height:44px;padding:8px 12px;color:#273d56;text-decoration:none}
 #multiSplitTrialCard .multiSplitPrimaryActions{display:block;margin-top:4px}
-#multiSplitTrialCard .multiSplitPrimaryActions button{border-radius:6px;min-height:44px;font-size:13px;white-space:normal}
+#multiSplitTrialCard .multiSplitPrimaryActions button{border:1px solid #a94008;border-radius:8px;min-height:44px;font-size:13px;white-space:normal;background:#c84e0b;color:#fff;box-shadow:0 3px 7px #a9400833,inset 0 1px 0 #ffffff33}
 #multiSplitTrialCard .multiSplitSummaryLines{border:0;background:none;padding:0;border-radius:0}
 #multiSplitTrialCard .multiSplitFinancialDetails .cash{background:none!important;border:0!important;padding:6px 0!important;border-radius:0}
 #multiSplitTrialCard .multiSplitFinancialDetails summary,#multiSplitTrialCard .multiSplitTools summary{font-size:11px}
@@ -3784,6 +3816,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
 #multiSplitTrialCard .dcceewComparison{grid-template-columns:1fr}
 #multiSplitTrialCard .dcceewComparisonCard{border:0;border-radius:0;padding:7px 0;background:none}
 #multiSplitTrialCard .dcceewContractPanel details{margin-top:8px;font-size:11px}
+#multiSplitTrialCard button:disabled{box-shadow:none;transform:none}
 .multiWorkspaceFooterPrice{display:none}
 @media(min-width:801px){body.multiWorkspaceActive #standardFloatingActionBar{display:none}}
 @media(max-width:1100px){
@@ -3798,6 +3831,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
   #multiSplitTrialCard .multiWorkspaceHeading>button{font-size:11px;padding:10px}
   #multiSplitTrialCard .multiSplitMainStack{gap:14px}
   #multiSplitTrialCard .multiWorkspaceSection{padding:20px 14px;border-radius:16px}
+  #multiSplitTrialCard .multiRebateProminent{padding:20px 16px;border-radius:16px}
   #multiSplitTrialCard .multiSplitSetupHeader{gap:8px;align-items:baseline}
   #multiSplitTrialCard .multiSplitSetupHeader .modelRequestLink{font-size:10px;white-space:normal;text-align:right;max-width:90px;padding:0}
   #multiSplitTrialCard .sectionTitle{font-size:18px}
@@ -3805,11 +3839,11 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
   #multiSplitTrialCard .row2,#multiSplitTrialCard .multiInstallGrid{grid-template-columns:1fr;gap:12px}
   #multiSplitTrialCard .multiSplitProductMeta{grid-template-columns:1fr;gap:10px}
   #multiSplitTrialCard .multiSplitPriceCell{padding:8px}
-  #multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 148px;gap:10px}
+  #multiSplitTrialCard .multiSplitIndoorRow{grid-template-columns:minmax(0,1fr) 180px;gap:10px}
   #multiSplitTrialCard .multiSplitIndoorRowMain{grid-column:1/-1}
   #multiSplitTrialCard .multiSplitIndoorPrice{padding:4px;align-self:end}
   #multiSplitTrialCard .multiSplitIndoorFacts .multiSplitIndoorFact:last-child{grid-column:auto}
-  #multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:108px 32px}
+  #multiSplitTrialCard .multiSplitIndoorControls{grid-template-columns:128px 44px}
   #multiSplitTrialCard .multiSplitPriceInput{height:44px;font-size:16px}
   #multiSplitTrialCard .multiSplitQtyControl button,#multiSplitTrialCard .multiSplitRemoveButton{height:44px}
   #multiSplitTrialCard .multiSplitCapacityGrid{gap:10px}
@@ -3960,7 +3994,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
           </div>
           <div class="multiSplitProductMeta">
             <div class="multiSplitFactStrip"><div class="multiSplitFact"><span>Outdoor capacity</span><strong id="multiSplitOutdoorCapacity">Select outdoor</strong></div><div class="multiSplitFact"><span>Max indoor heads</span><strong id="multiSplitMaxHeads">Select outdoor</strong></div></div>
-            <div id="multiSplitOutdoorPriceChip" class="multiSplitPriceCell"><span>Outdoor price inc GST</span><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiSplitOutdoorPriceInput" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Outdoor unit price including GST" onchange="beginMultiSplitPriceEdit('outdoor',null,this.value)"></div><small class="multiSplitPriceHint">Enter a price to use it now, then choose whether to save it to this business.</small></div>
+            <div id="multiSplitOutdoorPriceChip" class="multiSplitPriceCell"><span>Outdoor price inc GST<span class="multiPriceOptional">Optional for rebate</span></span><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiSplitOutdoorPriceInput" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="Outdoor unit price including GST, optional for rebate" onchange="beginMultiSplitPriceEdit('outdoor',null,this.value)"></div><small class="multiSplitPriceHint">Enter a price to use it now, then choose whether to save it to this business.</small></div>
           </div>
           <div class="selected multiSplitSelected">
             <div class="selectedText">
@@ -3989,17 +4023,9 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
             <div id="multiSplitCapacityMessage" class="multiSplitCapacityMessage">Add compatible indoor heads to build the system.</div>
           </div>
         </section>
+        <div id="multiSplitMobileRebateSlot" class="multiSplitRebateSlot"></div>
         <section class="multiWorkspaceSection" id="multiInstallSection" aria-labelledby="multiInstallTitle">
-          <h3 id="multiInstallTitle" class="sectionTitle"><span class="multiSectionNumber">3</span>Installation &amp; costs</h3>
-          <div class="multiInstallGrid">
-            <div><label>Installation type</label><div class="installTabs">
-              <button id="multiSplitNewBtn" type="button" onclick="setMultiSplitInstall('new')">New install</button>
-              <button id="multiSplitReplacementBtn" type="button" class="active" onclick="setMultiSplitInstall('replacement')">Replacement</button>
-            </div></div>
-            <div class="postcodeField multiSplitPostcodeField" id="multiSplitPostcodeField"><div class="fieldLabelRow"><label for="multiSplitPostcode">Customer postcode</label><span class="fieldPill" id="multiSplitPostcodeRequiredPill">Required for rebate</span></div><input id="multiSplitPostcode" type="text" inputmode="numeric" maxlength="4" value="2170" aria-describedby="multiSplitPostcodeRequiredPill"></div>
-          </div>
-          <select id="multiSplitInstallType" class="hidden" onchange="renderMultiSplitTrial()"><option value="new">New install</option><option value="replacement" selected>Replacement</option></select>
-          <div id="multiPostcodeVerification" class="postcodeVerification" hidden><span>Installation location needs checking before a rebate can be calculated.</span><button class="secondary" type="button" onclick="openPostcodeAddressModal('multi',this)">Verify address</button></div>
+          <h3 id="multiInstallTitle" class="sectionTitle"><span class="multiSectionNumber">4</span>Installation &amp; costs</h3>
           <div class="labourInstallerChoice" data-labour-checkbox="multiInstallerRetainsLabour">
             <div class="labourInstallerLabel">Installation team</div>
             <div class="labourInstallerOptions" role="group" aria-label="Multi-head installation team">
@@ -4010,7 +4036,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
             <input id="multiInstallerRetainsLabour" class="hidden" type="checkbox" checked aria-hidden="true" tabindex="-1">
           </div>
           <div class="row3">
-            <div id="multiUnitPriceCostField" class="priceRequiredField"><label for="multiUnitPriceInc">Equipment total inc GST</label><input id="multiUnitPriceInc" type="number" step="0.01" readonly><div id="multiUnitPriceMissingMessage" class="priceMissingMessage" role="alert">Price missing for selected equipment. Add the missing model price before adding this system to a quote.</div></div>
+            <div id="multiUnitPriceCostField" class="priceRequiredField"><label for="multiUnitPriceInc">Equipment total inc GST</label><input id="multiUnitPriceInc" type="number" step="0.01" readonly><div id="multiUnitPriceMissingMessage" class="priceMissingMessage" role="alert">Equipment prices required for this quote.</div></div>
             <div><label for="multiLabour">Labour ex GST</label><input id="multiLabour" type="number" step="0.01" value="500"></div>
             <div><label for="multiPower">Electrical ex GST</label><input id="multiPower" type="number" step="0.01" value="500"></div>
           </div>
@@ -4020,26 +4046,39 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
           </div>
         </section>
       </main>
-      <aside class="summary card multiSplitSummaryCard">
-        <h3 class="sectionTitle">Price &amp; profit</h3>
-        <div class="multiCustomerPrice"><label for="multiFinalInc">Customer total inc GST</label><div class="multiCustomerPriceControl"><button type="button" class="secondary" title="Reduce customer price by $50" onclick="applyMoneyStep('multiFinalInc',-50)">- $50</button><div class="multiPriceInput"><span aria-hidden="true">$</span><input id="multiFinalInc" type="number" step="0.01" inputmode="decimal"></div><button type="button" class="secondary" title="Increase customer price by $50" onclick="applyMoneyStep('multiFinalInc',50)">+ $50</button></div><strong id="multiFinalBig" class="hidden">$0.00</strong><button class="multiResetPrice" type="button" onclick="resetMultiSplitSuggestedPrice()">Reset suggested price</button></div>
-        <div class="multiCostOverview"><div id="multiSplitEquipmentMetric" class="summaryLine"><span>Equipment inc GST</span><strong id="multiSplitEquipmentTotal">$0.00</strong></div><div class="summaryLine"><span>Installation costs ex GST</span><strong id="multiInstallCostsTotal">$0.00</strong></div></div>
-        <section class="multiRebateCompact" id="multiSplitRebatePanel" aria-label="Government rebate">
-          <div class="multiRebateAmount"><span>Government rebate</span><strong id="multiSplitRebateValue">-</strong></div>
+      <div class="multiSplitQuoteStack">
+       <div id="multiSplitDesktopRebateSlot" class="multiSplitRebateSlot">
+        <section class="multiRebateProminent" id="multiSplitRebatePanel" aria-labelledby="multiSplitRebateTitle">
+          <h3 id="multiSplitRebateTitle" class="sectionTitle">Government rebate</h3>
+          <div class="multiRebateInputs">
+            <div class="postcodeField multiSplitPostcodeField" id="multiSplitPostcodeField"><div class="fieldLabelRow"><label for="multiSplitPostcode">Customer postcode</label><span class="fieldPill" id="multiSplitPostcodeRequiredPill">Required for rebate</span></div><input id="multiSplitPostcode" type="text" inputmode="numeric" maxlength="4" value="2170" aria-describedby="multiSplitPostcodeRequiredPill"></div>
+            <div><label>Installation type</label><div class="installTabs">
+              <button id="multiSplitNewBtn" type="button" onclick="setMultiSplitInstall('new')">New install</button>
+              <button id="multiSplitReplacementBtn" type="button" class="active" onclick="setMultiSplitInstall('replacement')">Replacement</button>
+            </div></div>
+          </div>
+          <select id="multiSplitInstallType" class="hidden" onchange="renderMultiSplitTrial()"><option value="new">New install</option><option value="replacement" selected>Replacement</option></select>
+          <div id="multiPostcodeVerification" class="postcodeVerification" hidden><span>Installation location needs checking before a rebate can be calculated.</span><button class="secondary" type="button" onclick="openPostcodeAddressModal('multi',this)">Verify address</button></div>
+          <div class="multiRebateAmount"><span>Total rebate</span><strong id="multiSplitRebateValue" aria-live="polite">-</strong></div>
           <div class="multiRebateAction"><span id="multiSplitRebateFreshness" class="multiSplitRebateFreshness">Calculation required</span><button id="multiSplitQuickRebateBtn" class="secondary" type="button" onclick="calculateMultiSplitTrialRebate(true)">Calculate rebate</button></div>
+          <div id="multiSplitStatus" class="multiSplitStatus" role="status">Select a system and calculate its NSW multi-split rebate.</div>
           <div class="dcceewContractPanel" id="multiSplitDcceewContractPanel" aria-hidden="true">
             <div class="dcceewContractHead"><div class="dcceewContractCopy"><span class="dcceewContractBadge">DCCEEW contract match</span><strong>Potentially eligible for the fixed $30 per ESC rate</strong><p>The selected postcode and multi-head outdoor model are on the approved contract lists. Required compliance steps must still be completed.</p></div><div class="dcceewInfoPrompt"><span>Action required</span><div class="dcceewInfoActions"><button id="multiSplitDcceewInfoButton" class="dcceewInfoButton" type="button" onclick="openDcceewInfoModal()"><span class="dcceewInfoIcon" aria-hidden="true">i</span>Important information</button><a class="dcceewGuideButton" href="https://rebateportal.com.au/first-job-guide" target="_blank" rel="noopener noreferrer">Open first job checklist</a></div></div></div>
             <details><summary>Contract comparison</summary><div class="dcceewComparison"><div class="dcceewComparisonCard"><span>Standard rebate</span><strong id="multiSplitDcceewStandardTotal">Calculating...</strong><small id="multiSplitDcceewStandardMeta">Using the normal business ESC rate</small></div><div class="dcceewComparisonCard contract"><span>DCCEEW contract rebate</span><strong id="multiSplitDcceewContractTotal">Calculating...</strong><small id="multiSplitDcceewContractMeta">ESCs at $30.00 plus unchanged PERC</small></div><div class="dcceewComparisonCard uplift"><span>Additional contract value</span><strong id="multiSplitDcceewContractUplift">Calculating...</strong><small id="multiSplitDcceewUpliftMeta">Difference from the standard payout</small></div></div></details>
             <div class="dcceewComparisonNote" id="multiSplitDcceewComparisonNote">The contract-rate rebate will be included in Costs when live certificate values are available. Missing a required compliance step means the standard market rate applies.</div>
           </div>
           <details id="multiSplitTechnicalDetails" class="multiSplitTechnicalDetails"><summary>Rebate details</summary>
-            <div id="multiSplitStatus" class="multiSplitStatus" role="status">Select a system and calculate its NSW multi-split rebate.</div>
             <small id="multiSplitCalculationSource" aria-live="polite"></small>
             <div class="multiSplitRebateResults"><div class="multiSplitRebateResult"><span>ESC generated</span><strong id="multiSplitEscCount">-</strong></div><div class="multiSplitRebateResult"><span>PERC generated</span><strong id="multiSplitPrcCount">-</strong></div></div>
             <div class="multiSplitRebateRates"><span>ESC payout <strong id="multiSplitEscRateDisplay">$0.00</strong></span><span>PERC payout <strong id="multiSplitPrcRateDisplay">$0.00</strong></span></div>
             <div id="multiRebateCostField"><label id="multiRebateCostLabel" for="multiRebate">Rebate</label><input id="multiRebate" type="number" step="0.01" value="0"><div id="multiRebateCostHint" class="rebateCostHint"></div></div>
           </details>
         </section>
+       </div>
+      <aside class="summary card multiSplitSummaryCard">
+        <h3 class="sectionTitle">Price &amp; profit</h3>
+        <div class="multiCustomerPrice"><label for="multiFinalInc">Customer total inc GST</label><div class="multiCustomerPriceControl"><button type="button" class="secondary" title="Reduce customer price by $50" onclick="applyMoneyStep('multiFinalInc',-50)">- $50</button><div class="multiPriceInput"><span aria-hidden="true">$</span><input id="multiFinalInc" type="number" step="0.01" inputmode="decimal"></div><button type="button" class="secondary" title="Increase customer price by $50" onclick="applyMoneyStep('multiFinalInc',50)">+ $50</button></div><strong id="multiFinalBig" class="hidden">$0.00</strong><button class="multiResetPrice" type="button" onclick="resetMultiSplitSuggestedPrice()">Reset suggested price</button></div>
+        <div class="multiCostOverview"><div id="multiSplitEquipmentMetric" class="summaryLine"><span>Equipment inc GST</span><strong id="multiSplitEquipmentTotal">$0.00</strong></div><div class="summaryLine"><span>Installation costs ex GST</span><strong id="multiInstallCostsTotal">$0.00</strong></div></div>
         <div class="multiProfitOverview">
           <div id="multiOverviewProfitRow" class="summaryLine multiPrimaryProfit"><span>Installer profit ex GST</span><strong id="multiSplitSummaryNetProfit">$0.00</strong></div>
           <div id="multiOverviewMarginRow" class="summaryLine"><span>Net margin</span><strong id="multiSplitSummaryMargin">0.00%</strong></div>
@@ -4077,6 +4116,7 @@ body.multiWorkspaceActive .systemTabs button{border-radius:6px}
         <div id="multiMhiCashback"></div>
         <details class="multiSplitTools"><summary>Tools</summary><div class="actions"><button class="green" onclick="openWonJobsDrawer()">Won Jobs (<span data-won-jobs-count>0</span>)</button><button class="secondary" onclick="openPriceDrawer()">Price Manager</button><button id="multiCertValuesActionBtn" class="secondary" onclick="openCertDrawer()">Certificate Values</button></div></details>
       </aside>
+      </div>
     </div>
   </div>
   <div class="allModelsCard" id="allModelsCard">
@@ -10310,7 +10350,7 @@ function multiSplitCompatibleIndoorIndexes(outdoor,options){
 }
 function multiSplitPriceLabel(value){
   const numeric=Number(value);
-  return Number.isFinite(numeric)&&numeric>0?money(numeric):'Price not set';
+  return Number.isFinite(numeric)&&numeric>0?money(numeric):'Price not entered';
 }
 function multiSplitManagedPriceKey(kind,row){
   if(!row) return '';
@@ -10571,11 +10611,13 @@ function updateQuotePriceValidationUi(){
   if(outdoorChip) outdoorChip.classList.toggle('priceMissing',!!(totals.outdoor&&!hasPositiveUnitPrice(totals.outdoor.unitPriceInc)));
   if(equipmentMetric) equipmentMetric.classList.toggle('priceMissing',multiPriceMissing);
   const multiMessage=$('multiUnitPriceMissingMessage');
-  if(multiMessage && multiPriceMissing) multiMessage.textContent=`Price missing for ${formatPriceModelList(multiMissing)}. Equipment prices must be added before this system can be quoted.`;
+  if(multiMessage && multiPriceMissing) multiMessage.textContent=`Equipment prices required for this quote: ${formatPriceModelList(multiMissing)}.`;
+  if(!multiPriceMissing && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');
+  if(multiPriceMissing && $('multiFinalInc')) $('multiFinalInc').placeholder='Quote price pending';
   if(multiSplitViewActive()){
     const readiness=multiSplitQuoteReadiness();
     document.querySelectorAll('button[onclick="addToQuote()"]:not(#multiSplitAddToQuoteBtn)').forEach(button=>{
-      button.disabled=!readiness.ok;
+      button.disabled=multiSplitRebateLoading||(!readiness.ok&&!readiness.priceMissing);
       button.title=readiness.ok?'Add this system to the selected quote.':readiness.message;
     });
   }
@@ -10705,8 +10747,8 @@ function renderMultiSplitFinancials(){
   const showSales=x.commissionModelOn&&['agency','standard'].includes(x.commissionType)&&(showPrivate||showLimitedSales);
   const showNetProfit=x.commissionModelOn&&(showPrivate||showLimitedSales);
   const pricingReady=multiSplitMissingPriceModels(x).length===0;
-  const pricingMoney=value=>pricingReady?money(value):'Price required';
-  const pricingPercent=value=>pricingReady?pct(value):'Price required';
+  const pricingMoney=value=>pricingReady?money(value):'Pending prices';
+  const pricingPercent=value=>pricingReady?pct(value):'Pending prices';
   const set=(id,value)=>{const el=$(id); if(el) el.textContent=value;};
   set('multiFinalBig',pricingMoney(x.finalInc));
   set('multiWorkspaceFooterTotal',pricingMoney(x.finalInc));
@@ -10742,7 +10784,7 @@ function renderMultiSplitFinancials(){
   if($('multiOverviewAgencyRow')) $('multiOverviewAgencyRow').classList.toggle('hidden',!showAgencyProfit);
   if($('multiOverviewProfitRow')) $('multiOverviewProfitRow').classList.toggle('hidden',!showPrivate&&!showLimitedSales);
   if($('multiOverviewMarginRow')) $('multiOverviewMarginRow').classList.toggle('hidden',!showPrivate&&!showLimitedSales);
-  set('multiNetProfitMargin',pricingReady?`Net margin ${pct(x.netMargin)}`:'Price required');
+  set('multiNetProfitMargin',pricingReady?`Net margin ${pct(x.netMargin)}`:'Pending prices');
   ['multiCommissionRow','multiCommissionGstRow','multiCommissionIncRow'].forEach(id=>{if($(id)) $(id).classList.toggle('hidden',!showAgency);});
   ['multiSalespersonCommissionRow'].forEach(id=>{if($(id)) $(id).classList.toggle('hidden',!showSales);});
   ['multiSalespersonCommissionGstRow','multiSalespersonCommissionIncRow'].forEach(id=>{if($(id)) $(id).classList.toggle('hidden',!showSales||showLimitedSales);});
@@ -10765,6 +10807,8 @@ function setMultiSplitStatus(message,type){
   if(details && !type && multiSplitRebateFresh) details.open=false;
 }
 function updateMultiSplitRebateFreshness(state){
+  if(multiSplitRebateLoading) state='loading';
+  if(state==='loading' && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');
   const indicator=$('multiSplitRebateFreshness');
   const buttons=[$('multiSplitQuickRebateBtn'),$('multiSplitCheckRebateBtn')].filter(Boolean);
   const totals=multiSplitEquipmentTotals();
@@ -10791,7 +10835,7 @@ function updateMultiSplitRebateFreshness(state){
   const addButton=$('multiSplitAddToQuoteBtn');
   if(addButton){
     const readiness=multiSplitQuoteReadiness();
-    addButton.disabled=!readiness.ok;
+    addButton.disabled=multiSplitRebateLoading||(!readiness.ok&&!readiness.priceMissing);
     addButton.title=readiness.ok?'Add this system to the selected quote.':readiness.message;
   }
   updateQuotePriceValidationUi();
@@ -10856,6 +10900,7 @@ function setMultiSplitInstall(type){
 function renderMultiSplitTrial(options){
   if(!multiSplitTrialEnabled()) return;
   const preserveRebate=!!(options&&options.preserveRebate);
+  if(!preserveRebate && $('multiSplitTrialCard')) $('multiSplitTrialCard').classList.remove('quotePriceAttempted');
   const {outdoor,indoorItems,outdoorTotal,indoorTotal,total,headCount,connectedCapacity,connectedHeatingCapacity}=multiSplitEquipmentTotals();
   const missingPrices=multiSplitMissingPriceModels({outdoor,indoorItems});
   const maxHeads=Number(outdoor&&outdoor.maxHeads)||0;
@@ -10910,7 +10955,7 @@ function renderMultiSplitTrial(options){
             <div class="multiSplitIndoorFact"><span>Heating</span><strong>${ratedHeating?ratedHeating.toFixed(1)+'kW':'Not rated'}</strong></div>
           </div>
         </div>
-        <div class="multiSplitIndoorPrice${hasPositiveUnitPrice(row&&row.unitPriceInc)?'':' priceMissing'}"><label for="multiIndoorPrice${rowIndex}">Price inc GST</label><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiIndoorPrice${rowIndex}" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" aria-label="${htmlEscape(row&&row.model||`Indoor head ${rowIndex+1}`)} price including GST" value="${hasPositiveUnitPrice(row&&row.unitPriceInc)?Number(row.unitPriceInc).toFixed(2):''}" onchange="beginMultiSplitPriceEdit('indoor',${Number(selection.indoorIndex)},this.value)"></div></div>
+        <div class="multiSplitIndoorPrice${hasPositiveUnitPrice(row&&row.unitPriceInc)?'':' priceMissing'}"><label for="multiIndoorPrice${rowIndex}">Price inc GST<span class="multiPriceOptional">Optional for rebate</span></label><div class="multiSplitPriceEditor"><span aria-hidden="true">$</span><input id="multiIndoorPrice${rowIndex}" class="multiSplitPriceInput" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Not entered" aria-label="${htmlEscape(row&&row.model||`Indoor head ${rowIndex+1}`)} price including GST, optional for rebate" value="${hasPositiveUnitPrice(row&&row.unitPriceInc)?Number(row.unitPriceInc).toFixed(2):''}" onchange="beginMultiSplitPriceEdit('indoor',${Number(selection.indoorIndex)},this.value)"></div></div>
         <div class="multiSplitIndoorControls">
           <div><label>Quantity</label><div class="multiSplitQtyControl"><button type="button" aria-label="Decrease indoor head ${rowIndex+1} quantity" onclick="adjustMultiSplitIndoorQty(${rowIndex},-1)"${qty<=1?' disabled':''}>-</button><span class="multiSplitQtyValue">${qty}</span><button type="button" aria-label="Increase indoor head ${rowIndex+1} quantity" onclick="adjustMultiSplitIndoorQty(${rowIndex},1)"${canIncrease?'':' disabled'}>+</button></div></div>
           <button class="multiSplitRemoveButton" type="button" title="Remove indoor head" aria-label="Remove indoor head ${rowIndex+1}" onclick="removeMultiSplitIndoorRow(${rowIndex})">x</button>
@@ -14870,6 +14915,7 @@ function showPriceReadinessMessage(readiness,targetId){
 }
 function showMultiSplitReadinessMessage(readiness){
   if(readiness.priceMissing){
+    if($('multiSplitTrialCard')) $('multiSplitTrialCard').classList.add('quotePriceAttempted');
     showPriceReadinessMessage(readiness,'multiUnitPriceCostField');
     updateMultiSplitRebateFreshness();
     return;
@@ -15795,6 +15841,24 @@ if(priceRowsEl){
   el.addEventListener('input',fn);
   el.addEventListener('change',fn);
 });
+function initializeMultiSplitRebateLayout(){
+  const panel=$('multiSplitRebatePanel');
+  const desktop=$('multiSplitDesktopRebateSlot');
+  const mobile=$('multiSplitMobileRebateSlot');
+  if(!panel||!desktop||!mobile) return;
+  const breakpoint=window.matchMedia('(min-width:1101px)');
+  // Move the existing controls, preserving their values and listeners without recalculating.
+  const placePanel=()=>{
+    const target=breakpoint.matches?desktop:mobile;
+    if(panel.parentElement===target) return;
+    const focused=panel.contains(document.activeElement)?document.activeElement:null;
+    target.appendChild(panel);
+    if(focused) focused.focus({preventScroll:true});
+  };
+  placePanel();
+  breakpoint.addEventListener('change',placePanel);
+}
+initializeMultiSplitRebateLayout();
 populateBrands();
 renderQuotes();
 watchMhiCashbackClock(window);
