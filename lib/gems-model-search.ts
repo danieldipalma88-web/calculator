@@ -11,6 +11,16 @@ export const GEMS_VERIFIED_INVENTORY_SOURCE = Symbol("GEMS verified inventory so
 
 export function conservativeRegistrationIds(brand: string, model: string): readonly string[] | null {
   const compact = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (compact(brand) === "RINNAI") {
+    const parts = model.split("/").map(compact).sort().join("|");
+    const registrations: Record<string, string[]> = {
+      "DINLR07B1|DONSR07B1": ["AAC6723", "AAC8197"],
+      "DINLR09B1|DONSR09B1": ["AAC6722", "AAC8204"],
+      "DINLR11B1|DONSR11B1": ["AAC6725", "AAC8130", "AAC8198"],
+      "DINLR18B1|DONSR18B1": ["AAC6720", "AAC8145", "AAC8199"],
+    };
+    return registrations[parts] ?? null;
+  }
   if (compact(brand) !== "TCL") return null;
   const key = compact(model);
   if (key === "TAC10CHSDVEIH" || key === "VEIHTAC10CHSD") return ["AAC8585", "AAC8789"];

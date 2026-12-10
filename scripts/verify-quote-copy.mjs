@@ -26,7 +26,7 @@ const cashbackSource=ast.statements.filter(node=>
   (ts.isFunctionDeclaration(node)&&/^(mhiCashback|fujitsuCashback)/.test(node.name?.text))
 ).map(node=>node.getText(ast)).join('\n');
 vm.createContext(context);
-vm.runInContext(cashbackSource+'\nlet currentQuoteTotalsEditing=false; let quoteInfoCopyBusy=false; let quoteInfoFeedbackTimer=null;\n'+names.map(n=>{assert.ok(functions.has(n),n);return functions.get(n);}).join('\n'),context);
+vm.runInContext(functions.get('rebateEstimateNote')+'\n'+cashbackSource+'\nlet currentQuoteTotalsEditing=false; let quoteInfoCopyBusy=false; let quoteInfoFeedbackTimer=null;\n'+names.map(n=>{assert.ok(functions.has(n),n);return functions.get(n);}).join('\n'),context);
 
 const before=JSON.stringify(row);
 assert.equal(context.currentQuoteInfoError([row]),'');

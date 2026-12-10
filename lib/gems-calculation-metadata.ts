@@ -410,7 +410,7 @@ export function createGemsCalculationMetadata({
     const matches = inventory.candidates.filter(row => identities.has(row.identity));
     if (registrationIds && matches.some(row => row.state !== "rejected" && (row.registryExpiresAt === null || current < row.registryExpiresAt)
       && (!row.registration || !registrationIds.includes(row.registration)))) return fail("GEMS_MODEL_CONFLICT");
-    // This is an explicit estimate over two independently verified registrations, not a resolution of their disagreement.
+    // Estimate over every reviewed registration, not a resolution of their disagreement.
     const candidates = registrationIds
       ? registrationIds.map(registration => {
         const evidence = matches.filter(row => row.registration === registration);

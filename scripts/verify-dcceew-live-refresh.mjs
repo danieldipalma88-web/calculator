@@ -144,7 +144,7 @@ Object.assign(sandbox, {
   persistCertValues: () => {}, applyLockedCertValuesToMain: () => {},
   updateAllModelsRates: () => {}, updateAllModelsCalculateState: () => { button.disabled = false; },
   isUsableModelMeta: () => true, allModelsAirConditionerType: () => "non_ducted_single_split_system",
-  tclRegistrationEstimateIds: () => null,
+  registrationEstimateIds: () => null,
   allModelsCalculationContext: () => ({ systemType: "split", installType: "replacement" }),
   getClimateContext: async postcode => ({ postcode, climateZone: "mixed", bcaZone: "BCA_Climate_Zone_5" }),
   calculateCertificatesForModel: () => new Promise(resolve => pending.push(resolve)),

@@ -6678,8 +6678,23 @@ function tclRegistrationEstimateIds(brand,model){
   if(['TAC13CHSDVEIH','VEIHTAC13CHSD'].includes(key)) return ['AAC8581','AAC8790'];
   return null;
 }
-function lowestRegistrationCertificates(results,escRate,prcRate){
-  if(!Array.isArray(results)||results.length!==2||![escRate,prcRate].every(n=>Number.isFinite(n)&&n>=0)||
+function registrationEstimateIds(brand,model){
+  if(normalizeLookup(brand)!=='RINNAI') return tclRegistrationEstimateIds(brand,model);
+  const key=String(model||'').split('/').map(normalizeLookup).sort().join('|');
+  return ({
+    'DINLR07B1|DONSR07B1':['AAC6723','AAC8197'],
+    'DINLR09B1|DONSR09B1':['AAC6722','AAC8204'],
+    'DINLR11B1|DONSR11B1':['AAC6725','AAC8130','AAC8198'],
+    'DINLR18B1|DONSR18B1':['AAC6720','AAC8145','AAC8199']
+  })[key]||null;
+}
+function rebateEstimateNote(estimate){
+  return estimate?.displayAsEstimate?'Conservative rebate estimate: lowest verified GEMS registration result. Final rebate depends on the supplied unit registration.':'';
+}
+function lowestRegistrationCertificates(results,escRate,prcRate,expectedIds){
+  if(!Array.isArray(results)||results.length!==(expectedIds?.length||2)||
+    (expectedIds&&(new Set(results.map(row=>row.registration)).size!==expectedIds.length||results.some(row=>!expectedIds.includes(row.registration))))||
+    ![escRate,prcRate].every(n=>Number.isFinite(n)&&n>=0)||
     results.some(row=>![row.esc,row.prc,row.esc*escRate+row.prc*prcRate].every(n=>Number.isFinite(n)&&n>=0))) throw new Error('Unable to calculate both registered rebate options.');
   const selected=[...results].sort((a,b)=>(a.esc*escRate+a.prc*prcRate)-(b.esc*escRate+b.prc*prcRate)||a.registration.localeCompare(b.registration))[0];
   return {...selected,registrationResults:results,registrationEstimate:{policy:'lower-total-v1',selectedRegistration:selected.registration,
@@ -6687,12 +6702,15 @@ function lowestRegistrationCertificates(results,escRate,prcRate){
 }
 async function calculateResolvedCertificates(resolved,climate,options,escRate,prcRate){
   if(!resolved.registrationEstimate) return calculateCertificatesForModel(resolved.meta,climate,options);
-  if(options.airConditionerType!=='non_ducted_single_split_system') throw new Error('These registrations require a single split system.');
+  const ducted=normalizeLookup(resolved.brand)==='RINNAI';
+  if(options.airConditionerType!==(ducted?'ducted_single_split_system':'non_ducted_single_split_system')) throw new Error('These registrations do not match the selected system type.');
   const results=await Promise.all(resolved.registrationEstimate.candidates.map(async row=>({
     ...await calculateCertificatesForModel(row.meta,climate,options),registration:row.registration,
   })));
   if(resolved.expiresAt<=Date.now()) throw new Error('Registered model data expired. Please retry the rebate.');
-  return {...lowestRegistrationCertificates(results,escRate,prcRate),expiresAt:resolved.expiresAt};
+  const selected=lowestRegistrationCertificates(results,escRate,prcRate,registrationEstimateIds(resolved.brand,resolved.model));
+  if(ducted) selected.registrationEstimate.displayAsEstimate=true;
+  return {...selected,expiresAt:resolved.expiresAt};
 }
 function registrationEstimateContext(){
   const p=product();
@@ -6700,19 +6718,19 @@ function registrationEstimateContext(){
 }
 function currentRegistrationEstimate(){
   const p=product();
-  if(!rebatesEnabled()||systemType!=='split'||!p||!tclRegistrationEstimateIds(p.brand,p.model)||hasManualRebateOverride(systemType,p)||
+  if(!rebatesEnabled()||!['split','ducted'].includes(systemType)||!p||!registrationEstimateIds(p.brand,p.model)||hasManualRebateOverride(systemType,p)||
     !essRuntime.registrationResults||essRuntime.registrationContext!==registrationEstimateContext()||!(essRuntime.registrationExpiresAt>Date.now())) return null;
   const match=getDcceewContractMatch(p,undefined,{systemType,installType});
   const escRate=match?match.rate:getEssEscRate(),prcRate=getEssPrcRate();
   if(!(escRate>0)||!(prcRate>0)) return null;
-  const result=lowestRegistrationCertificates(essRuntime.registrationResults,escRate,prcRate);
+  const result=lowestRegistrationCertificates(essRuntime.registrationResults,escRate,prcRate,registrationEstimateIds(p.brand,p.model));
   return {...result,rebate:result.esc*escRate+result.prc*prcRate,
-    registrationEstimate:{...result.registrationEstimate,postcode:getEssPostcode(),climateZone:essRuntime.lastZone,bcaZone:essRuntime.lastBcaZone,
+    registrationEstimate:{...result.registrationEstimate,...(normalizeLookup(p.brand)==='RINNAI'?{displayAsEstimate:true}:{}),postcode:getEssPostcode(),climateZone:essRuntime.lastZone,bcaZone:essRuntime.lastBcaZone,
       installType,expiresAt:essRuntime.registrationExpiresAt}};
 }
 function standardRegistrationRebateReady(){
   const p=product();
-  return !rebatesEnabled()||!p||!tclRegistrationEstimateIds(p.brand,p.model)||hasManualRebateOverride(systemType,p)||!!currentRegistrationEstimate();
+  return !rebatesEnabled()||!p||!registrationEstimateIds(p.brand,p.model)||hasManualRebateOverride(systemType,p)||!!currentRegistrationEstimate();
 }
 function requireStandardRegistrationRebate(){
   if(standardRegistrationRebateReady()){
@@ -6753,7 +6771,7 @@ async function fetchGemsModelMetadata(localBrand,localModel,signal){
       const deadline=new Promise((resolve,reject)=>{timeoutId=setTimeout(()=>{controller.abort();reject(unavailable());},10000);});
       try{
         const result=await Promise.race([deadline,(async()=>{
-          const estimateIds=tclRegistrationEstimateIds(localBrand,localModel);
+          const estimateIds=registrationEstimateIds(localBrand,localModel);
           const response=await fetch(`/api/gems-model-metadata?brand=${encodeURIComponent(normaliseBrandName(localBrand))}&model=${encodeURIComponent(normaliseModelName(localModel))}${estimateIds?'&registrationEstimate=lower-total-v1':''}`,{
             signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{Accept:'application/json'}
           });
@@ -6793,8 +6811,8 @@ async function fetchGemsModelMetadata(localBrand,localModel,signal){
              payload.verifiedAt>now+60000 || payload.expiresAt<=now || payload.expiresAt<=payload.verifiedAt || payload.expiresAt-payload.verifiedAt>3600000) throw invalid();
           if(estimateIds){
             const estimate=payload.registrationEstimate;
-            if(estimate?.policy!=='lower-total-v1'||!Array.isArray(estimate.candidates)||estimate.candidates.length!==2||
-              new Set(estimate.candidates.map(row=>row.registration)).size!==2||estimate.candidates.some(row=>
+            if(estimate?.policy!=='lower-total-v1'||!Array.isArray(estimate.candidates)||estimate.candidates.length!==estimateIds.length||
+              new Set(estimate.candidates.map(row=>row.registration)).size!==estimateIds.length||estimate.candidates.some(row=>
                 !estimateIds.includes(row.registration)||normalizeLookup(row.meta?.brand)!==normalizeLookup(payload.brand)||
                 normalizeLookup(row.meta?.model)!==normalizeLookup(payload.model)||!isUsableModelMeta(row.meta))) throw invalid();
           }else if(payload.registrationEstimate) throw invalid();
@@ -6848,7 +6866,7 @@ async function resolveModelMetadataForRebate(localBrand,localModel,signal){
       // A live rejection, conflict or withdrawal must take precedence.
       if(gemsError?.code!=='GEMS_UNAVAILABLE'||Date.now()>=Date.parse('2026-12-26T00:00:00Z')) throw gemsError;
     }
-    if(!tclRegistrationEstimateIds(localBrand,localModel)&&localMeta&&['GEMS_UNAVAILABLE','GEMS_MODEL_NOT_FOUND'].includes(gemsError?.code)) return {meta:localMeta,brand:localMeta.brand||localBrand,model:localMeta.model||localModel,source:'Saved GEMS fallback + NSW formula'};
+    if(!registrationEstimateIds(localBrand,localModel)&&localMeta&&['GEMS_UNAVAILABLE','GEMS_MODEL_NOT_FOUND'].includes(gemsError?.code)) return {meta:localMeta,brand:localMeta.brand||localBrand,model:localMeta.model||localModel,source:'Saved GEMS fallback + NSW formula'};
     throw gemsError;
   }
 }
@@ -7309,7 +7327,7 @@ function setCertificateBreakdown(result,message,isError){
       const detail=result.contractApplied
         ? `DCCEEW contract rate applied: standard rebate ${money(rebate-result.contractUplift)} + ${dcceewSignedMoney(result.contractUplift)} uplift`
         : `${certValues.source}, ${result.zone||'zone pending'}, ${result.bcaZone||'BCA pending'}, ${installType}`;
-      $('certRebateMeta').textContent=[detail,nswBackupSourceLabel(result.calculationSource)].filter(Boolean).join(' | ');
+      $('certRebateMeta').textContent=[rebateEstimateNote(result.registrationEstimate),detail,nswBackupSourceLabel(result.calculationSource)].filter(Boolean).join(' | ');
     }
     return;
   }
@@ -7357,7 +7375,7 @@ function updateCertificateBreakdownFromRuntime(){
   }
   const escValue=essRuntime.lastEsc*escRate;
   const prcValue=essRuntime.lastPrc*prcRate;
-  const result={esc:essRuntime.lastEsc,prc:essRuntime.lastPrc,officialEsc:essRuntime.lastOfficialEsc,officialPrc:essRuntime.lastOfficialPrc,zone:essRuntime.lastZone,bcaZone:essRuntime.lastBcaZone,calculationSource:essRuntime.lastCalculationSource,escRate,prcRate,escValue,prcValue,rebate:escValue+prcValue};
+  const result={esc:essRuntime.lastEsc,prc:essRuntime.lastPrc,officialEsc:essRuntime.lastOfficialEsc,officialPrc:essRuntime.lastOfficialPrc,zone:essRuntime.lastZone,bcaZone:essRuntime.lastBcaZone,calculationSource:essRuntime.lastCalculationSource,escRate,prcRate,escValue,prcValue,rebate:escValue+prcValue,...(estimate?{registrationEstimate:estimate.registrationEstimate}:{})};
   const match=getDcceewContractMatch(product(),undefined,{systemType,installType});
   const effective=applyDcceewContractRebate(match,result);
   setCertificateBreakdown(effective,'',false);
@@ -9084,7 +9102,7 @@ function applyRebateSchemeUi(){
       rebate.readOnly=true;
     }else if(!rebate.classList.contains('fixedMoneyInput')){
       const p=product();
-      rebate.readOnly=!!(p&&tclRegistrationEstimateIds(p.brand,p.model)&&!hasManualRebateOverride(systemType,p));
+      rebate.readOnly=!!(p&&registrationEstimateIds(p.brand,p.model)&&!hasManualRebateOverride(systemType,p));
     }
   }
   if(!enabled){
@@ -10213,7 +10231,7 @@ function renderAllModelsCalculation(result,effective,match,climate,lookupSource,
   if($('allModelsRebateTotal')) $('allModelsRebateTotal').textContent=money(effective.rebate);
   if($('allModelsRebateSummary')){
     const detail=match?`${calculationContext} Includes ${money(effective.contractUplift)} additional DCCEEW contract value.`:(contractExcluded?'New ducted installations are excluded from the DCCEEW contract rate.':calculationContext);
-    $('allModelsRebateSummary').textContent=[detail,nswBackupSourceLabel(result.calculationSource)].filter(Boolean).join(' | ');
+    $('allModelsRebateSummary').textContent=[rebateEstimateNote(result.registrationEstimate),detail,nswBackupSourceLabel(result.calculationSource)].filter(Boolean).join(' | ');
   }
   if($('allModelsEscCount')) $('allModelsEscCount').textContent=certCountText(result.esc);
   if($('allModelsPrcCount')) $('allModelsPrcCount').textContent=certCountText(result.prc);
@@ -10302,7 +10320,7 @@ async function calculateAllModelsRebate(){
     let meta=selected.metadata;
     let resolved={meta};
     let lookupSource='GEMS registry + NSW formula';
-    if(tclRegistrationEstimateIds(selected.brand,selected.model)||!selected.completeEnergyData||!isUsableModelMeta(meta)){
+    if(registrationEstimateIds(selected.brand,selected.model)||!selected.completeEnergyData||!isUsableModelMeta(meta)){
       resolved=await resolveModelMetadataForRebate(selected.brand,selected.model);
       meta=resolved.meta;
       lookupSource=resolved.source;
@@ -10315,7 +10333,7 @@ async function calculateAllModelsRebate(){
     if(!(escRate>0)||!(prcRate>0)) throw new Error('The current business certificate payout rates are unavailable.');
     const match=getDcceewContractMatch({brand:selected.brand,model:selected.model},postcode,calculationContext);
     const certs=await withTimeout(calculateResolvedCertificates(resolved,climate,{airConditionerType:calculationContext.airConditionerType,installType:calculationContext.installType},match?match.rate:escRate,prcRate),LIVE_REBATE_TIMEOUT_MS,'Live rebate calculation timed out. Please try again.');
-    const result={apiBrand:selected.brand,apiModel:selected.model,lookupSource,calculationSource:certs.calculationSource,esc:certs.esc,prc:certs.prc,officialEsc:certs.officialEsc,officialPrc:certs.officialPrc,eligibility:certs.eligibility,zone:climate.climateZone,bcaZone:climate.bcaZone,escRate,prcRate,escValue:certs.esc*escRate,prcValue:certs.prc*prcRate,rebate:(certs.esc*escRate)+(certs.prc*prcRate)};
+    const result={apiBrand:selected.brand,apiModel:selected.model,lookupSource,calculationSource:certs.calculationSource,esc:certs.esc,prc:certs.prc,officialEsc:certs.officialEsc,officialPrc:certs.officialPrc,eligibility:certs.eligibility,zone:climate.climateZone,bcaZone:climate.bcaZone,escRate,prcRate,escValue:certs.esc*escRate,prcValue:certs.prc*prcRate,rebate:(certs.esc*escRate)+(certs.prc*prcRate),registrationEstimate:certs.registrationEstimate};
     const effective=applyDcceewContractRebate(match,result);
     if(requestId!==allModelsCalculationRequestSeq||allModelsSelected!==selected) return;
     renderAllModelsCalculation(result,effective,match,climate,lookupSource,calculationContext);
@@ -11247,7 +11265,7 @@ function initMultiSplitTrial(){
 }
 function render(){
   syncCurrentRegistrationRebate();
-  if(!finalPriceLocked&&tclRegistrationEstimateIds(product()?.brand,product()?.model)) autoFinal();
+  if(!finalPriceLocked&&registrationEstimateIds(product()?.brand,product()?.model)) autoFinal();
   syncLabourInstallerControls();
   syncPowerCircuitControl();
   const x=calculate();
@@ -12267,7 +12285,7 @@ function loadQuote(i){
   if(s.salespersonCommissionRate===undefined) s.salespersonCommissionRate=q.salespersonCommissionRate!==undefined?q.salespersonCommissionRate:50;
   applyCommissionSettingsFromState(s);
   finalPriceLocked=true;
-  loadedTclQuotePrice=tclRegistrationEstimateIds(s.brand,s.model)?{optionId:q.optionId,brand:s.brand,model:s.model}:null;
+  loadedTclQuotePrice=registrationEstimateIds(s.brand,s.model)?{optionId:q.optionId,brand:s.brand,model:s.model}:null;
   loadedMhiCashbackRow=q;
   render(); refreshLiveRebateForCurrentProduct(); refreshBestValueIndicator(); closeDrawer();
   document.querySelector('.wrap').scrollIntoView({behavior:'smooth',block:'start'});
@@ -13754,6 +13772,8 @@ function buildCurrentQuoteInfo(def,rows,sectionOnly=false){
     }
     const extras=quoteInfoExtras(row);
     if(extras.length) lines.push(`Selected extras: ${extras.join('; ')}`);
+    const rebateNote=rebateEstimateNote(s.rebateRegistrationEstimate);
+    if(rebateNote) lines.push(rebateNote);
   });
   const total=groupTotals(rows).customer;
   lines.push('',`Final customer price including GST: ${money(total)}`);
@@ -14037,7 +14057,7 @@ function quoteLibraryStoredAmount(rows,key){
 function quoteLibraryFinancialHtml(rows){
   const t=groupTotals(rows);
   let html=quoteLibraryMetric('Equipment inc GST',money(t.unit))+quoteLibraryMetric('Labour ex GST',money(t.labour))+quoteLibraryMetric('Materials inc GST',money(t.materials))+quoteLibraryMetric('Misc inc GST',money(t.misc))+quoteLibraryMetric('Power / electrical ex GST',money(t.power));
-  if(rowsShowRebates(rows)) html+=quoteLibraryMetric('Saved rebate',money(t.rebate));
+  if(rowsShowRebates(rows)) html+=quoteLibraryMetric(rows.some(row=>row.state?.rebateRegistrationEstimate?.displayAsEstimate)?'Saved rebate (includes estimate)':'Saved rebate',money(t.rebate));
   if(canSeeProfitDetails()) html+=quoteLibraryMetric('Agency commission inc GST',money(t.commission));
   if(canSeeProfitDetails()||canSeeSalespersonCommission()) html+=quoteLibraryMetric('Salesperson commission payable',quoteLibraryStoredAmount(rows,'salespersonCommissionInc'))+quoteLibraryMetric('Installer profit ex GST',quoteLibraryStoredAmount(rows,'netProfit'));
   if(canSeeAgencyProfit()) html+=quoteLibraryMetric('Agency profit inc GST',money(t.agencyProfitAfterSales));
@@ -14464,7 +14484,7 @@ function quoteChoiceCardHtml(row,defs,locked){
   const support=quoteInfoSupport(quoteInfoProduct(row));
   const postcode=row.postcode||row.state?.postcode||row.state?.ess?.postcode;
   const t=groupTotals([row]);
-  const basicCosts=quoteLibraryMetric('Equipment inc GST',missing?'Price needed':money(t.unit))+quoteLibraryMetric('Labour ex GST',money(t.labour))+quoteLibraryMetric('Materials inc GST',money(t.materials))+(rowsShowRebates([row])?quoteLibraryMetric('Saved rebate',money(t.rebate)):'')+quoteLibraryMetric('Electrical ex GST',money(t.power))+quoteLibraryMetric('Misc inc GST',money(t.misc));
+  const basicCosts=quoteLibraryMetric('Equipment inc GST',missing?'Price needed':money(t.unit))+quoteLibraryMetric('Labour ex GST',money(t.labour))+quoteLibraryMetric('Materials inc GST',money(t.materials))+(rowsShowRebates([row])?quoteLibraryMetric(row.state?.rebateRegistrationEstimate?.displayAsEstimate?'Saved rebate estimate':'Saved rebate',money(t.rebate)):'')+quoteLibraryMetric('Electrical ex GST',money(t.power))+quoteLibraryMetric('Misc inc GST',money(t.misc));
   const actions=locked?'':`<div class="quoteChoiceSystemButtons"><button type="button" class="quoteChoiceRemove" title="Remove ${htmlEscape(row.model)}" aria-label="Remove system ${htmlEscape(row.model)}" onclick="removeQuoteChoiceRow('${rowArg}')">Remove</button><details class="quoteLibraryMore quoteChoiceActions"><summary aria-label="System actions for ${htmlEscape(row.model)}" title="System actions">&hellip;</summary><div class="quoteLibraryMoreMenu"><button onclick="openQuoteChoiceMove('${rowArg}',false)">Move to option</button><button onclick="openQuoteChoiceMove('${rowArg}',true)">Copy to option</button><button onclick="editQuoteChoiceRow('${optionArg}','${rowArg}')">Edit pricing</button></div></details></div>`;
   return `<article class="quoteChoiceCard" data-row-id="${htmlEscape(row.id)}"><div class="quoteChoiceCardTop"><button type="button" class="quoteDragHandle" aria-label="Move ${htmlEscape(row.model)}" title="Drag to move; click for move options" onclick="openQuoteChoiceMove('${rowArg}',false)"${locked?' disabled':''}>&#8942;&#8942;</button><div class="quoteChoiceIdentity"><strong>${htmlEscape([row.brand,row.size,row.series].filter(Boolean).join(' - '))}</strong><p>${htmlEscape(row.model)}</p><p>${htmlEscape([row.type,row.install,postcode?'Postcode '+postcode:''].filter(Boolean).join(' | '))}</p></div><div class="quoteChoiceMoneyActions"><div class="quoteChoiceCustomerPrice"><span class="quoteChoicePrice">${money(row.finalInc)}</span><small>Customer inc GST</small></div>${actions}</div><dl class="quoteChoiceCostSummary" aria-label="System cost summary">${basicCosts}</dl></div>${manufacturerCashbackRowBlock(row,defs.find(def=>def.id===row.optionId))}${missing?'<span class="priceMissingBadge">Equipment price missing</span>':''}<details><summary>System details &amp; costs</summary><dl class="quoteLibraryMetrics">${quoteLibraryMetric('Wi-Fi',support.wifi)}${quoteLibraryMetric('Warranty',support.warranty)}${quoteLibraryMetric('Installation',quoteLabourTreatment(row)==='Retained'?'In-house team':'External subcontractor')}</dl>${quoteLibraryFinancialHtml([row])}<button class="secondary" onclick="loadQuote(${row._index})">Load into calculator</button></details></article>`;
 }
@@ -15482,7 +15502,7 @@ function proposalPricingHtml(groups,installDate){
     const t=groupTotals(g.rows);
     const subtotal=t.customer/1.1;
     const gst=t.customer-subtotal;
-    const rows=g.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${htmlEscape(proposalSystemTitle(r))}<br><span>${htmlEscape([r.size,r.brand,r.series].filter(Boolean).join(' '))}</span><br><span>Model: ${htmlEscape(r.model)}</span></td><td>${htmlEscape(r.install)}</td><td class="money">${money(r.finalInc)}</td></tr>`).join('');
+    const rows=g.rows.map((r,i)=>`<tr><td>${i+1}</td><td>${htmlEscape(proposalSystemTitle(r))}<br><span>${htmlEscape([r.size,r.brand,r.series].filter(Boolean).join(' '))}</span><br><span>Model: ${htmlEscape(r.model)}</span>${rebateEstimateNote(r.state?.rebateRegistrationEstimate)?'<p class="soft-note">'+htmlEscape(rebateEstimateNote(r.state.rebateRegistrationEstimate))+'</p>':''}</td><td>${htmlEscape(r.install)}</td><td class="money">${money(r.finalInc)}</td></tr>`).join('');
     return `<section class="price-block">
       <h3>${htmlEscape(g.def.name||('Quote '+g.number))}</h3>
       <table><thead><tr><th>Item</th><th>Description</th><th>Install</th><th>Total inc GST</th></tr></thead><tbody>${rows}</tbody></table>

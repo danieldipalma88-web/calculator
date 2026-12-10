@@ -9,7 +9,9 @@ const { createGemsCalculationMetadata } = await import('../lib/gems-calculation-
 const { GEMS_VERIFIED_INVENTORY_SOURCE } = await import('../lib/gems-model-search.ts');
 const root = resolve(import.meta.dirname, '..');
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
-const fixture = JSON.parse(await readFile(resolve(root, 'scripts/fixtures/tcl-registration-estimates-20261112.json'), 'utf8'));
+const rinnai = process.env.RINNAI_REGISTRATION_TEST === '1';
+const brand = rinnai ? 'Rinnai' : 'TCL';
+const fixture = JSON.parse(await readFile(resolve(root, `scripts/fixtures/${rinnai ? 'rinnai-registration-estimates-20261210' : 'tcl-registration-estimates-20261112'}.json`), 'utf8'));
 const records = fixture.records.map(({ resource, record }) => ({ ...record, [GEMS_VERIFIED_INVENTORY_SOURCE]: resource }));
 const lookup = createGemsCalculationMetadata({ fetchInventory: async () => records });
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH);
@@ -22,7 +24,7 @@ let behavior = 'ok';
 const outputs = [];
 
 try {
-  for (const model of ['TAC-10CHSD/VEIH', 'TAC-13CHSD/VEIH']) {
+  for (const model of rinnai ? ['09','18'].map(size=>`DONSR${size}B1/DINLR${size}B1`) : ['TAC-10CHSD/VEIH', 'TAC-13CHSD/VEIH']) {
     const page = await browser.newPage({ viewport: { width: 1365, height: 1000 } });
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -56,21 +58,22 @@ try {
       return route.abort();
     });
     await page.goto(origin);
-    const base = await page.evaluate(model => {
+    const base = await page.evaluate(({model,brand,rinnai}) => {
       window.CALCULATOR_USER.rebatesEnabled = true;
-      systemType = 'split'; installType = 'new';
+      systemType = rinnai ? 'ducted' : 'split'; installType = 'new';
+      updateCalculatorSectionVisibility();
       $('essPostcode').value = '2756'; $('essClimateZone').value = 'auto';
       certValues.locked = false;
       $('essEscRate').value = '23.40'; $('essPrcRate').value = '2.35';
-      const index = data().findIndex(p => p.brand === 'TCL' && p.model === model);
+      const index = data().findIndex(p => p.brand === brand && p.model === model);
       if (index < 0) throw new Error('Missing catalogue product ' + model);
-      populateBrands({ skipProductChange: true }); $('brand').value = 'TCL';
+      populateBrands({ skipProductChange: true }); $('brand').value = brand;
       populateProducts({ skipProductChange: true }); $('product').value = String(index);
       clearCertificateRuntime(); onProductChange({ skipAsyncRefresh: true });
       $('customer').value = 'Isolated TCL test'; ensureOptionDefs();
       quoteOptionDefs.find(row => row.id === currentAddOptionId()).name = 'Isolated TCL test';
       return { final: num('finalInc'), unitPrice: num('unitPriceInc') };
-    }, model);
+    }, {model,brand,rinnai});
     assert.equal(await page.evaluate(() => refreshLiveRebateForCurrentProduct()), true);
     const result = await page.evaluate(() => ({ final: num('finalInc'), rebate: num('rebate'), estimate: currentRegistrationEstimate(), state: currentState() }));
     const values = result.estimate.registrationResults.map(row => row.esc * 23.4 + row.prc * 2.35);
@@ -78,6 +81,7 @@ try {
     assert.equal(result.final, Number(Math.max(0, base.final - result.rebate * 1.1).toFixed(2)), 'Rebate reduces new suggested customer price with existing GST basis');
     assert.equal(result.state.unitPriceInc, base.unitPrice.toFixed(2));
     assert.equal(result.state.rebateRegistrationEstimate.selectedRegistration, result.estimate.registration);
+    if(rinnai) assert.match(await page.locator('#certRebateMeta').innerText(), /Conservative rebate estimate/);
     assert.equal(await page.evaluate(() => $('rebate').readOnly), true, 'Estimate field is not manually editable');
     await page.evaluate(() => { $('rebate').value='9999'; render(); });
     assert.equal(await page.evaluate(() => num('rebate')), result.rebate, 'Rendering derives rebate from the verified result');
@@ -90,6 +94,17 @@ try {
     assert.equal(quote.finalInc, result.final);
     assert.equal(quote.rebate, result.rebate);
     assert.equal(quote.state.rebateRegistrationEstimate.policy, 'lower-total-v1');
+    if(rinnai){
+      assert.equal(quote.state.rebateRegistrationEstimate.displayAsEstimate,true);
+      assert.match(await page.locator('#standardCurrentOptionSection').innerText(), /Saved rebate estimate/);
+      assert.match(await page.evaluate(()=>buildCurrentQuoteInfo(quoteOptionDefs[0],quotes)), /Conservative rebate estimate/);
+      const pdfs=await page.evaluate(()=>[true,false].map(includeScopes=>buildProposalHtml(
+        [{rows:quotes,def:quoteOptionDefs[0],number:1}],{...proposalDetails(),includeScopes,includeRebateNote:false,includeTerms:false})));
+      for(const pdf of pdfs){
+        assert.match(pdf.slice(pdf.indexOf('<h2>Pricing Summary</h2>')),/Conservative rebate estimate/);
+        assert.ok(pdf.includes(quote.finalInc.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})));
+      }
+    }
 
     const rateChange = await page.evaluate(() => {
       $('essEscRate').value = '60'; $('essPrcRate').value = '0.50';
@@ -131,15 +146,28 @@ try {
 
     // An All Models search hit with complete single-row metadata must still resolve both registrations.
     const beforeAll = metadataRequests;
-    const all = await page.evaluate(async model => {
+    const all = await page.evaluate(async ({model,brand,rinnai}) => {
       essCache.gemsByLookup = {};
-      allModelsSelected = { brand: 'TCL', model, productType: 'Non Ducted', completeEnergyData: true, metadata: {} };
+      allModelsSelected = { brand, model, productType: rinnai?'Ducted':'Non Ducted', completeEnergyData: true, metadata: {} };
       allModelsMode = 'single'; allModelsInstallType = 'new'; $('allModelsPostcode').value = '2756';
       await calculateAllModelsRebate();
       return $('allModelsRebateTotal').textContent;
-    }, model);
+    }, {model,brand,rinnai});
     assert.ok(metadataRequests > beforeAll);
     assert.equal(Number(all.replace(/[^0-9.]/g, '')), Number(rateMinimum.toFixed(2)));
+    if(rinnai) assert.match(await page.locator('#allModelsRebateSummary').innerText(), /Conservative rebate estimate/);
+    if(rinnai && model.includes('09B1')){
+      // These older pairs are lookup-only, not new additions to the priced catalogue.
+      for(const size of ['07','11']){
+        const lookupOnly=await page.evaluate(async size=>{
+          allModelsSelected={brand:'Rinnai',model:`DONSR${size}B1/DINLR${size}B1`,productType:'Ducted',completeEnergyData:true,metadata:{}};
+          await calculateAllModelsRebate();
+          return {total:$('allModelsRebateTotal').textContent,note:$('allModelsRebateSummary').textContent};
+        },size);
+        assert.ok(Number(lookupOnly.total.replace(/[^0-9.]/g,''))>0);
+        assert.match(lookupOnly.note,/Conservative rebate estimate/);
+      }
+    }
 
     const stale = await page.evaluate(() => {
       essRuntime.registrationExpiresAt = Date.now() - 1;
@@ -175,11 +203,11 @@ try {
     assert.equal(await page.evaluate(() => standardRegistrationRebateReady()), true);
     assert.equal(await page.evaluate(() => JSON.stringify(quotes)), saved);
     const synthetic = await page.evaluate(() => {
-      const ids=tclRegistrationEstimateIds(product().brand,product().model);
+      const ids=registrationEstimateIds(product().brand,product().model);
       $('essPostcode').value='2311';installType='replacement';
       $('essEscRate').value='1';$('essPrcRate').value='1';finalPriceLocked=false;loadedTclQuotePrice=null;
       essRuntime.registrationContext=registrationEstimateContext();
-      essRuntime.registrationResults=[{registration:ids[0],esc:2,prc:100},{registration:ids[1],esc:10,prc:10}];
+      essRuntime.registrationResults=ids.map((registration,i)=>({registration,esc:i?10:2,prc:i?10:100}));
       applyAuthoritativeDcceewContractData({rate:30,postcodes:[],productKeys:[]});
       render();const before={rebate:num('rebate'),final:num('finalInc'),registration:currentRegistrationEstimate().registration};
       applyAuthoritativeDcceewContractData({rate:30,postcodes:[2311],productKeys:[dcceewProductKey(product().brand,product().model)]});
@@ -201,9 +229,9 @@ try {
     await page.evaluate(() => refreshLiveRebateForCurrentProduct());
     await mkdir(resolve(root, 'outputs/tcl-registration'), { recursive: true });
     await page.locator('#brand').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: resolve(root, `outputs/tcl-registration/${model.slice(0, 8)}-desktop.png`) });
+    await page.screenshot({ path: resolve(root, `outputs/tcl-registration/${model.slice(0, 9)}-desktop.png`) });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: resolve(root, `outputs/tcl-registration/${model.slice(0, 8)}-mobile.png`) });
+    await page.screenshot({ path: resolve(root, `outputs/tcl-registration/${model.slice(0, 9)}-mobile.png`) });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     outputs.push({ model, rebate2756New: result.rebate, finalInc: result.final, registrations: result.estimate.registrationResults.map(row => row.registration) });
     await page.close();

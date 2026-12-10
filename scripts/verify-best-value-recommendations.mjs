@@ -357,7 +357,7 @@ let resolveGemsRequest;
 let gemsCalls = 0;
 const gemsResponse = new Promise((resolve) => { resolveGemsRequest = resolve; });
 const gemsSandbox = {
-  tclRegistrationEstimateIds: () => null,
+  registrationEstimateIds: () => null,
   essCache: { gemsByLookup: {} },
   normalizeLookup: (value) => String(value).toLowerCase(),
   normaliseModelName: (value) => value,
