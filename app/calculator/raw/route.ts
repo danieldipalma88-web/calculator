@@ -1906,7 +1906,12 @@ export async function GET(request: Request) {
     },
   );
 
-  const currentHtml = injectCalculatorUpdateNotice(html, calculatorReleaseVersion());
+  let currentHtml = injectCalculatorUpdateNotice(html, calculatorReleaseVersion());
+  if (process.env.HIGHLEVEL_ENABLED === "1" && approved.role === "salesperson" && !requestedEmail && !requestedPreview &&
+      businessOperatingState === "NSW" && business?.id && new URL(request.url).origin === "https://calculator.rebateportal.com.au") {
+    const { withHighLevelControls } = await import("../../../lib/highlevel");
+    currentHtml = withHighLevelControls(currentHtml, business, user.id, currentEmail);
+  }
   return calculatorTransferResponse(request, currentHtml, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",

@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
+import { startCalculatorQa } from "../qa-calculator-server.mjs";
+import { withHighLevelControls, businesses, callbackUrl } from "../../lib/highlevel.ts";
+import { prepareDraft, searchContacts } from "../../lib/highlevel-draft.mjs";
+import { createPilot } from "./server.mjs";
+
+// Fake installer app and mock callback. Never open the provider or load a live customer.
+const install = new URL("https://marketplace.gohighlevel.com/v2/oauth/chooselocation");
+install.search = new URLSearchParams({client_id:"test-calculator", scope:"contacts.readonly users.readonly",
+  redirect_uri:callbackUrl}).toString();
+Object.assign(process.env, { HIGHLEVEL_ENABLED:"1", HIGHLEVEL_CLIENT_SECRET:"fictional",
+  HIGHLEVEL_COOKIE_KEY:randomBytes(32).toString("hex"), HIGHLEVEL_INSTALL_URL:install.href });
+const { chromium, webkit } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const safari = process.argv.includes("--webkit");
+const uid = "synthetic-pilot";
+const email = "admin@example.test";
+process.env.HIGHLEVEL_PILOT_HASH = createHash("sha256").update(uid + ":" + email).digest("hex");
+process.env.HIGHLEVEL_PILOT_USER = "synthetic-assignee";
+const browser = safari ? await webkit.launch() : await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ?
+  {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {channel:"chrome"});
+const btn = (p, name) => p.getByRole("button", {name,exact:true});
+try {
+  for (const company of businesses) {
+    const pilot = createPilot(company.key);
+    const extended = company.key === "jimmy";
+    if (extended) Object.assign(pilot.example.rows[0].state, {
+      installAddons:["addonCondensatePump"], installAddonQuantities:{addonExtraPipeRun:2}
+    });
+    pilot.decorate = html => withHighLevelControls(html,company,uid,email);
+    const qa = await startCalculatorQa({pilot});
+    const page = await browser.newPage({viewport: {width: company.key === "green" ? 1240 : 390, height:844},
+      isMobile:extended,hasTouch:extended,serviceWorkers:"block"});
+    page.setDefaultTimeout(8000);
+    const calls = [], failures = [];
+    let authorised = false;
+    page.on("pageerror", e => failures.push(e.message));
+    try {
+      await page.context().route("**/*",async route => {
+        const req = route.request();
+        const url = new URL(req.url());
+        if (url.href === install.href) return route.fulfill({body:"Fictional provider",contentType:"text/html"});
+        if (url.origin !== qa.origin) { failures.push(url.origin); return route.abort(); }
+        if (["/quote-preview.mjs","/quote-preview.css"].includes(url.pathname)) {
+          calls.push(url.pathname);
+          return route.fulfill({path:"public" + url.pathname,contentType:url.pathname.endsWith("css")?"text/css":"text/javascript"});
+        }
+        if (!url.pathname.startsWith("/api/quote-crm/")) return route.continue();
+        const action = url.pathname.slice("/api/quote-crm/".length);
+        const body = req.postDataJSON();
+        calls.push(action);
+        if (body.account !== "admin@example.test" || body.viewing !== body.account || body.businessId !== pilot.business.id) {
+          failures.push("Identity mismatch"); return route.abort();
+        }
+        if (action === "connect") return route.fulfill({json:{url:install.href}});
+        if (!authorised) return route.fulfill({status:401,json:{reconnect:true}});
+        if (action === "search") return route.fulfill({json:body.query ? searchContacts(pilot.business,body.query) : []});
+        if (action === "disconnect") { authorised = false; return route.fulfill({json:{disconnected:true}}); }
+        if (action === "preview") {
+          const c = pilot.business.contacts[0];
+          if (body.confirmedAddress !== c.address || body.confirmedPhone !== c.phone || body.confirmedEmail !== c.email)
+            failures.push("Wrong contact");
+          return route.fulfill({json:prepareDraft(pilot.business,qa.snapshot(),body)});
+        }
+        failures.push(action); return route.abort();
+      });
+      await page.goto(qa.origin);
+      await page.waitForFunction(() => window.__calculatorCanRefresh?.());
+      const before = qa.snapshot();
+      assert.deepEqual(calls,[]);
+      await btn(page,"GoHighLevel").click();
+      const dialog = page.locator("dialog[open]");
+      const signIn = btn(dialog,"Sign in to GoHighLevel");
+      await signIn.waitFor();
+      assert.ok(!calls.includes("connect"));
+      const [popup] = await Promise.all([page.waitForEvent("popup"),signIn.click()]);
+      await popup.waitForURL(install.href);
+      assert.equal(await popup.evaluate(() => window.opener === null),true);
+      await popup.close();
+      await btn(dialog,"Continue").click();
+      await dialog.getByRole("status").waitFor();
+      assert.deepEqual(qa.snapshot(), before);
+      authorised = true;
+      await btn(dialog,"Continue").click();
+      await dialog.locator("input").waitFor();
+      await btn(dialog,"Close").click();
+      await btn(page,"Preview full quote").click();
+      const search = dialog.locator("input");
+      await search.waitFor();
+      assert.equal(await search.inputValue(),"");
+      await search.fill(pilot.business.contacts[0].name);
+      await dialog.locator(".contact").first().click();
+      await btn(dialog,"Confirm contact").click();
+      if (extended) assert.equal(await dialog.locator('option[value="back"]').count(),0);
+      await dialog.locator("select").selectOption(extended ? "extended" : "back");
+      await btn(dialog,"Review draft").click();
+      assert.equal(await dialog.locator(".amount strong").innerText(),"$1,895.00");
+      if (extended) assert.match(await dialog.locator(".sheet").innerText(), /Extra 5m pipe run x 2, Condensate pump/);
+      assert.ok(await dialog.locator(".sheet footer").innerText().then(t=>t.startsWith("Draft only.")));
+      await btn(dialog,"Close").click();
+      await btn(page,"GoHighLevel").click();
+      await btn(dialog,"Disconnect HighLevel").click();
+      await dialog.waitFor({state:"hidden"});
+      assert.equal(authorised,false);
+      assert.deepEqual(failures,[]);
+      assert.deepEqual(qa.snapshot(),before);
+      console.log("PASS",company.key,"on-demand launcher, simulated sign-in, contact selection, preview, disconnect, no quote changes");
+    } catch (e) { console.error(calls,failures,await page.locator("dialog[open]").allInnerTexts()); throw e; }
+    finally { await page.close(); await qa.close(); }
+  }
+} finally { await browser.close(); }

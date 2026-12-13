@@ -1,0 +1,89 @@
+:host, body {
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #122740;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { max-width: 780px; margin: 36px auto; padding: 16px; }
+dialog {
+  color: inherit;
+  padding: 0;
+  border: 1px solid #d6e1e9;
+  border-radius: 8px;
+  width: min(500px, 96vw);
+  max-width: 96vw;
+  max-height: 92dvh;
+  box-shadow: 0 20px 60px #0b234533;
+  overflow: hidden;
+}
+dialog[open] { display: flex; flex-direction: column; }
+dialog.wide { width: min(720px, 96vw); }
+dialog::backdrop { background: #0c1c34a6; }
+button, input, select { color: inherit; font: inherit; min-height: 44px; border-radius: 7px; }
+button { cursor: pointer; padding: 8px 16px; font-weight: 650; background: #eef3f7; border: 1px solid transparent; }
+button:hover { background: #e1e9f1; }
+button.primary { color: white; background: #076e68; }
+button.primary:hover { background: #04534e; }
+button:disabled { cursor: wait; opacity: .66; }
+:focus-visible { outline: 3px solid #138c84; outline-offset: 2px; }
+select, input { padding: 8px 10px; border: 1px solid #adbed0; width: 100%; font-size: 16px; background: white; }
+label, small { display: block; font-size: 12px; font-weight: 650; color: #4d6276; }
+small { text-transform: uppercase; }
+label { margin: 16px 0 5px; font-size: 14px; }
+h2, h3, p { margin: 0; }
+h2 { font-size: 21px; line-height: 1.25; margin-top: 3px; }
+h3 { font-size: 16px; margin: 18px 0 10px; }
+.top, .actions, .pair, .item, .letter, .amount, .deposit {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+}
+.top, .actions { padding: 14px 22px; flex: none; }
+.top { border-bottom: 1px solid #dce4eb; }
+.top small, .sum, .company, summary { color: #076e68; }
+main { padding: 20px 22px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.actions { border-top: 1px solid #dce4eb; justify-content: flex-end; }
+#message { color: #962d0c; background: #fff4e8; padding: 10px 22px; }
+#results { padding: 6px 0; }
+.contact, .person { display: grid; background: white; text-align: left; margin-top: 8px; padding: 12px; border-radius: 7px; width: 100%; border: 1px solid #dce4eb; }
+.contact span, .person span, .who span, .ref span { font-size: 13px; font-weight: 400; color: #455c72; }
+.contact[aria-pressed=true], .person { background: #eefaf6; border-color: #80cbb7; }
+.contact[aria-pressed=true] { box-shadow: inset 3px 0 #076e68; }
+.person { margin-bottom: 10px; }
+.company, .person strong, .contact strong { font-size: 16px; font-weight: 650; }
+.pair { padding: 9px 0; border-bottom: 1px solid #e3ebf1; }
+.sum { font-size: 16px; border: 0; }
+.sheet { overflow-wrap: anywhere; }
+.letter { border-top: 4px solid #087d72; padding: 18px 0; align-items: flex-start; }
+.letter small { color: #076e68; }
+.ref { display: grid; text-align: right; min-width: 100px; }
+.ref b { color: #915017; }
+.who { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: #f2f6fa; padding: 16px; border-radius: 6px; }
+.who div { display: grid; align-content: start; }
+.who strong { margin: 4px 0; }
+.item { align-items: flex-start; color: #42576c; border-top: 1px solid #dce4eb; padding: 14px 0; break-inside: avoid; }
+.item strong { color: #122740; font-size: 15px; }
+.model { font-weight: 600; margin: 2px 0 6px; }
+.item > strong, .amount strong, .sum b:last-child { white-space: nowrap; }
+.rebate { font-size: 13px; color: #0b6458; margin-bottom: 16px; }
+.amount, .deposit { padding: 12px 15px; border-radius: 6px; flex-wrap: wrap; }
+.amount { color: #103932; background: #e3f6ef; border: 1px solid #a5d6c7; }
+.amount strong { font-size: 24px; }
+footer, details p { font-size: 13px; color: #53677b; margin-top: 12px; }
+details { margin-top: 18px; padding-top: 12px; border-top: 1px solid #dae4eb; }
+summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+@media (max-width: 535px) {
+  .who { grid-template-columns: 1fr; }
+  main, .top, .actions { padding: 14px; }
+  .letter, .pair, .item, .amount, .deposit { flex-wrap: wrap; gap: 6px; }
+  .letter .ref { display: flex; gap: 12px; }
+  .amount strong { font-size: 21px; }
+  .item > div { flex: 1 1 170px; }
+  .item > strong { margin-left: auto; }
+  h2 { font-size: 18px; }
+  body { margin: 0 auto; }
+}
+@media print {
+  body { margin: 0; max-width: none; padding: 0; }
+  .sheet { print-color-adjust: exact; }
+}

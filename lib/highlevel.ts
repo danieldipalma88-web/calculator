@@ -1,0 +1,153 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+
+export const calculatorOrigin = "https://calculator.rebateportal.com.au";
+export const callbackUrl = calculatorOrigin + "/api/quote-crm/callback";
+export const businesses = [
+  { key: "green", id: "435d5752-6a8c-4b07-a162-5935f0a6d091", location: "ivjUraNt7a2ZNBD7YjD7",
+    name: "Green Energy Climate Control", title: "Green Energy Climate Control",
+    prefix: "GE", suffix: "", folder: "Invoice Info", pipeline: "Alyx Pipeline" },
+  { key: "jimmy", id: "8bf8a4e5-1e65-4655-b311-4234afddddab", location: "eG4EsKEN0N9bGnUfWNLh",
+    name: "Jimmys Air Conditioning & Electrical", title: "Jimmy's Air Conditioning and Electrical",
+    prefix: "JA", suffix: " - Jimmy's", folder: "Additional Info", pipeline: "New Lead Pipeline" },
+] as const;
+export type Business = (typeof businesses)[number];
+const identifier = /^[a-zA-Z0-9_-]{8,80}$/;
+const scopes = "contacts.readonly users.readonly";
+const exactScopes = (value: unknown) => typeof value === "string" && value.trim().split(/\s+/).sort().join(" ") === scopes;
+
+export function pilotAccount(uid: string, email: string) {
+  return !!uid && !!email && createHash("sha256").update(uid + ":" + email.toLowerCase()).digest("hex") === process.env.HIGHLEVEL_PILOT_HASH;
+}
+
+export function configuration() {
+  if (!/^[a-f0-9]{64}$/.test(process.env.HIGHLEVEL_PILOT_HASH || "") ||
+      !identifier.test(process.env.HIGHLEVEL_PILOT_USER || "")) return null;
+  const { HIGHLEVEL_INSTALL_URL, HIGHLEVEL_CLIENT_SECRET, HIGHLEVEL_COOKIE_KEY, HIGHLEVEL_ENABLED } = process.env;
+  if (HIGHLEVEL_ENABLED !== "1" || !HIGHLEVEL_CLIENT_SECRET || !HIGHLEVEL_INSTALL_URL ||
+      !HIGHLEVEL_COOKIE_KEY || !/^[a-f0-9]{64}$/i.test(HIGHLEVEL_COOKIE_KEY)) return null;
+  try {
+    const url = new URL(HIGHLEVEL_INSTALL_URL);
+    const clientId = url.searchParams.get("client_id");
+    if (url.origin !== "https://marketplace.gohighlevel.com" || !/^\/(v2\/)?oauth\/chooselocation$/.test(url.pathname)
+      || !clientId || !/^[a-zA-Z0-9_.-]{10,128}$/.test(clientId)
+      || url.searchParams.get("redirect_uri") !== callbackUrl || !exactScopes(url.searchParams.get("scope"))) return null;
+    const install = new URL(url.pathname, url.origin);
+    install.search = new URLSearchParams({ client_id: clientId, redirect_uri: callbackUrl, scope: scopes, response_type: "code" }).toString();
+    return { install, clientId, secret: HIGHLEVEL_CLIENT_SECRET, key: Buffer.from(HIGHLEVEL_COOKIE_KEY, "hex") };
+  } catch { return null; }
+}
+export type Configuration = NonNullable<ReturnType<typeof configuration>>;
+
+export function withHighLevelControls(currentHtml: string, business: { id: string, name: string }, uid: string, email: string) {
+  if (!pilotAccount(uid, email) || !configuration() ||
+      !businesses.some(item => item.id === business.id && item.name === business.name)) return currentHtml;
+  // If the calculator markup changes, omit both actions rather than shipping a partial launcher.
+  const markers = ["<h1>Master Quote Calculator</h1>", "Copy option info</button>", "</head>"];
+  if (!markers.every(marker => currentHtml.includes(marker))) return currentHtml;
+  return currentHtml.replace(markers[0], `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+        ${markers[0]}<button type="button" class="secondary" aria-haspopup="dialog"
+        onclick="openHighLevel(this)">GoHighLevel</button></div>`)
+        .replace("Copy option info</button>", () => `Copy option info</button>\${!locked&&rows.length?\`<button type="button"
+        onclick="openHighLevel(this,this.closest('section').dataset.optionId)"\${disabled?' disabled':''}>Preview full quote</button>\`:''}`)
+        .replace("</head>", `<script>
+          async function openHighLevel(button,optionId){
+            const label=button.textContent;
+            button.disabled=true;button.textContent='Opening...';
+            try{const module=await import('/quote-preview.mjs');await module.openQuotePreview(optionId,true);}
+            catch{showQuoteActionNotice('Unable to load HighLevel. Try again.');}
+            finally{button.textContent=label;button.disabled=false;}
+          }
+        </script></head>`);
+}
+
+export class AccessError extends Error {}
+type Ticket = { uid: string; business: string; expires: number; subject: string; token?: string };
+
+// Separate short-lived, path-limited cookies. A state cookie is not a session.
+export function seal(key: Buffer, kind: "state" | "session", payload: Ticket) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(Buffer.from(kind));
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()]);
+  const encoded = Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString("base64url");
+  if (encoded.length > 3800) throw new AccessError();
+  return encoded;
+}
+export function unseal(key: Buffer, kind: "state" | "session", cookie?: string): Ticket | null {
+  if (!cookie || cookie.length > 3800) return null;
+  try {
+    const bytes = Buffer.from(cookie, "base64url");
+    const cipher = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12));
+    cipher.setAuthTag(bytes.subarray(12, 28));
+    cipher.setAAD(Buffer.from(kind));
+    const payload = JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString("utf8"));
+    return payload.expires > Date.now() ? payload : null;
+  } catch { return null; }
+}
+
+async function request(path: string, init: RequestInit) {
+  const response = await fetch("https://services.leadconnectorhq.com" + path, {
+    ...init, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4500),
+    headers: { Accept: "application/json", Version: "v3", ...init.headers }
+  });
+  if (response.status === 401 || response.status === 403) throw new AccessError();
+  if (!response.ok) throw new Error("HighLevel unavailable");
+  return response.json();
+}
+
+export async function exchange(config: Configuration, business: Business, code: string, uid: string) {
+  const token = await request("/oauth/token", { method: "POST", body: new URLSearchParams({
+    code, grant_type: "authorization_code", user_type: "Location", client_id: config.clientId,
+    client_secret: config.secret, redirect_uri: callbackUrl
+  }) });
+  if (token.locationId !== business.location || token.userType !== "Location" || token.userId !== process.env.HIGHLEVEL_PILOT_USER
+    || !identifier.test(token.userId || "")
+    || !exactScopes(token.scope) || typeof token.access_token !== "string" || !token.access_token
+    || !Number.isSafeInteger(token.expires_in) || token.expires_in < 120) throw new AccessError();
+  // No stored refresh token and no calls in the background.
+  return { business: business.id, uid, subject: String(token.userId), token: String(token.access_token),
+    expires: Date.now() + Math.min(8 * 3600, token.expires_in - 60) * 1000 };
+}
+
+export async function highLevelClient(ticket: Ticket, business: Business, account: { id: string; email: string }) {
+  if (!pilotAccount(account.id, account.email) || ticket.subject !== process.env.HIGHLEVEL_PILOT_USER ||
+      ticket.business !== business.id || account.id !== ticket.uid || !ticket.token ||
+      ticket.expires <= Date.now() || !identifier.test(ticket.subject)) throw new AccessError();
+  const headers = { Authorization: "Bearer " + ticket.token };
+  const profile = await request("/users/" + ticket.subject, { headers });
+  if (profile.id !== ticket.subject || profile.email?.toLowerCase() !== account.email ||
+      profile.permissions?.contactsEnabled !== true || profile.deleted === true ||
+      !Array.isArray(profile.roles?.locationIds) || !profile.roles.locationIds.includes(business.location)) throw new AccessError();
+
+  type RecordData = Record<string, unknown>;
+  const allowed = (c: RecordData) => c && c.locationId === business.location && c.assignedTo === ticket.subject
+    && typeof c.id === "string" && identifier.test(c.id) && !c.deleted;
+  const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
+  const project = (c: RecordData) => {
+    const postcode = clean(c.postalCode);
+    const street = clean(c.address1);
+    const city = clean(c.city);
+    const nsw = /^(NSW|New South Wales)$/i.test(clean(c.state)) && /^(AU|Australia)$/i.test(clean(c.country));
+    return { id: clean(c.id), name: [clean(c.firstName), clean(c.lastName)].filter(Boolean).join(" "),
+      email: clean(c.email), phone: clean(c.phone), postcode,
+      address: nsw && street && city && /^\d{4}$/.test(postcode) ? street + ", " + city + " NSW " + postcode : "" };
+  };
+  return {
+    async search(query: string) {
+      if (query.length < 3 || query.length > 75 || !/[a-z\d]{2}/i.test(query)) return [];
+      const data = await request("/contacts/search", {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ locationId: business.location, query, page: 1, pageLimit: 10,
+          filters: [{ field: "assignedTo", operator: "eq", value: ticket.subject }] })
+      });
+      if (!Array.isArray(data.contacts)) throw new Error("Invalid contacts");
+      return (data.contacts as RecordData[]).filter(allowed).map(project).filter(c => c.name).slice(0, 10);
+    },
+    async contact(id: string) {
+      if (!identifier.test(id)) throw new AccessError();
+      const { contact } = await request("/contacts/" + id, { headers });
+      if (!allowed(contact) || contact.id !== id) throw new AccessError();
+      return project(contact);
+    }
+  };
+}

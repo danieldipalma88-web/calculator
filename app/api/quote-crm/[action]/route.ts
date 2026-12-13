@@ -1,0 +1,103 @@
+import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+import { AccessError, businesses, calculatorOrigin, configuration, exchange, highLevelClient, pilotAccount, seal, unseal } from "../../../../lib/highlevel";
+import { DraftError, prepareDraft } from "../../../../lib/highlevel-draft.mjs";
+
+const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
+const cookie = { path: "/api/quote-crm", secure: true, httpOnly: true, sameSite: "lax" as const };
+const stateKey = "__Secure-calc-hl-state";
+const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
+type Context = { params: Promise<{ action: string }> };
+
+async function workspace(id: unknown) {
+  const business = businesses.find(item => item.id === id);
+  if (!business) throw new AccessError();
+  const db = await createSupabaseServerClient();
+  const auth = await db.auth.getUser();
+  const uid = auth.data.user?.id;
+  const email = auth.data.user?.email?.toLowerCase();
+  if (!uid || !email || auth.error || !pilotAccount(uid, email)) throw new AccessError();
+  const { data, error } = await db.from("approved_users").select("business_id,is_locked,role").eq("email", email).single();
+  if (error || !data || data.is_locked !== false || data.role !== "salesperson") throw new AccessError();
+  // An admin viewing someone else's workspace never inherits that person's CRM access.
+  if (data.business_id !== business.id) {
+    const membership = await db.from("approved_user_businesses").select("business_id")
+      .eq("email", email).eq("business_id", business.id).single();
+    if (membership.error || membership.data?.business_id !== business.id) throw new AccessError();
+  }
+  return { db, account: { id: uid, email }, business };
+}
+
+export async function POST(request: Request, context: Context) {
+  const config = configuration();
+  const { action } = await context.params;
+  if (!config || !["connect", "disconnect", "search", "preview"].includes(action)) return json({}, 404);
+  if (new URL(request.url).origin !== calculatorOrigin || request.headers.get("origin") !== calculatorOrigin ||
+      request.headers.get("content-type") !== "application/json") return json({}, 403);
+  try {
+    const text = await request.text();
+    if (text.length > 32000) return json({}, 413);
+    const body = JSON.parse(text);
+    const { db, account, business } = await workspace(body.businessId);
+    if (account.email !== body.account || body.viewing !== account.email) throw new AccessError();
+    const jar = await cookies();
+    const sessionKey = "__Secure-calc-hl-" + business.key;
+    if (action === "disconnect") {
+      jar.set(sessionKey, "", { ...cookie, maxAge: 0 });
+      jar.set(stateKey, "", { ...cookie, maxAge: 0 });
+      return json({ disconnected: true });
+    }
+    if (action === "connect") {
+      const subject = randomBytes(32).toString("hex");
+      const value = seal(config.key, "state", { uid: account.id, business: business.id, expires: Date.now() + 600000, subject });
+      jar.set(stateKey, value, { ...cookie, maxAge: 600 });
+      config.install.searchParams.set("state", subject);
+      return json({ url: config.install.href });
+    }
+    const ticket = unseal(config.key, "session", jar.get(sessionKey)?.value);
+    if (!ticket || ticket.uid !== account.id || ticket.business !== business.id) return json({ reconnect: true }, 401);
+    if (action === "search" && body.query === "") return json([]);
+    const client = await highLevelClient(ticket, business, account);
+    if (action === "search") return json(await client.search(String(body.query || "").trim()));
+    const contact = await client.contact(String(body.contactId || ""));
+    if (!contact.address || !contact.email || contact.address !== body.confirmedAddress ||
+        contact.email !== body.confirmedEmail || contact.phone !== body.confirmedPhone) {
+      return json({ error: "Recheck the customer and installation address in HighLevel." }, 409);
+    }
+    // Read only the user's active quote arrays, never backups or other users' records.
+    const saved = await db.from("user_calculator_data")
+      .select("items:data->installerMasterQuoteLogV1,options:data->installerQuoteOptionDefsV1")
+      .eq("user_id", account.id).eq("email", account.email).single();
+    if (saved.error || !saved.data) return json({ error: "Reopen your saved quote before previewing." }, 409);
+    const rows = JSON.parse(String(saved.data.items));
+    const options = JSON.parse(String(saved.data.options));
+    if (!Array.isArray(rows) || !Array.isArray(options)) throw new AccessError();
+    return json(prepareDraft({ ...business, contacts: [contact] }, { rows, options }, body));
+  } catch (error) {
+    if (error instanceof DraftError) return json({ error: error.message }, 409);
+    if (error instanceof AccessError) return json({ error: "Check the connected user, business and contact assignment." }, 403);
+    return json({ error: "HighLevel is unavailable. The calculator is still available." }, 503);
+  }
+}
+
+export async function GET(request: Request, context: Context) {
+  const config = configuration();
+  const url = new URL(request.url);
+  if (!config || (await context.params).action !== "callback" || url.origin !== calculatorOrigin) return json({}, 404);
+  const jar = await cookies();
+  const state = unseal(config.key, "state", jar.get(stateKey)?.value);
+  jar.set(stateKey, "", { ...cookie, maxAge: 0 });
+  const code = url.searchParams.get("code");
+  const failure = () => new Response("Could not connect. Check the selected account and return to the calculator.", { status: 403, headers });
+  if (!state || !code || url.searchParams.get("state") !== state.subject) return failure();
+  try {
+    const { account, business } = await workspace(state.business);
+    if (account.id !== state.uid) return failure();
+    const ticket = await exchange(config, business, code, account.id);
+    await highLevelClient(ticket, business, account);
+    jar.set("__Secure-calc-hl-" + business.key, seal(config.key, "session", ticket),
+      { ...cookie, maxAge: Math.floor((ticket.expires - Date.now()) / 1000) });
+    return new Response("Connected to " + business.name + ". Return to the calculator and continue.", { headers });
+  } catch { return failure(); }
+}

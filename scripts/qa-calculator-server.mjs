@@ -14,7 +14,6 @@ import { referenceRequest } from "./nsw-backup-probe.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(import.meta.url);
-const businessId = "11111111-1111-4111-8111-111111111111";
 const dataKey = "installerMasterQuoteLogV1";
 const optionKey = "installerQuoteOptionDefsV1";
 const backupKey = "installerSavedQuoteSetsV1";
@@ -48,14 +47,15 @@ const multi = {
 export const qaModels = { split: split.Model_No, ducted: ducted.Model_No, multi: multi.Model_No };
 export const qaRates = controlledRates;
 
-export async function startCalculatorQa({ port = 0, largeHistory = false, html } = {}) {
+export async function startCalculatorQa({ port = 0, largeHistory = false, html, pilot } = {}) {
+  const businessId = pilot?.business.id ?? "11111111-1111-4111-8111-111111111111";
   const requestContext = new AsyncLocalStorage();
   const modules = new Map();
   const env = Object.create(process, { env: { value: Object.freeze({}) }, cwd: { value: () => root } });
   const tables = {
     approved_users: Object.values(actors).map(({ email, role }) => ({ email, role, business_id: businessId, is_locked: false, salesperson_gst_registered: false })),
     approved_user_businesses: [],
-    businesses: [{ id: businessId, name: "Fictional QA Air", operating_state: "NSW", commission_type: "salesperson", agency_commission_rate: 25, salesperson_commission_rate: 12.5 }],
+    businesses: [{ id: businessId, name: pilot?.business.name ?? "Fictional QA Air", operating_state: "NSW", commission_type: "salesperson", agency_commission_rate: 25, salesperson_commission_rate: 12.5 }],
     // Fixture spot prices minus the default $5 ESC / $0.30 PERC deductions.
     platform_certificate_values: [{ id: "global", esc_spot_price: 28, prc_spot_price: 2.9, source: "QA fixture", locked: true }],
     business_calculator_data: [],
@@ -63,6 +63,11 @@ export async function startCalculatorQa({ port = 0, largeHistory = false, html }
       data: { [backupKey]: JSON.stringify([{ id: "qa-backup", name: "Synthetic history",
         quotes: [{ id: "qa-history", notes: '"'.repeat(1400000) }] }]) } }] : [],
   };
+  if (pilot?.example) {
+    const { rows, options } = pilot.example;
+    tables.user_calculator_data.push({ user_id: actors.admin.id, email: actors.admin.email,
+      updated_at: new Date().toISOString(), data: { [dataKey]: JSON.stringify(rows), [optionKey]: JSON.stringify(options) } });
+  }
   const events = [];
   const faults = { delaySaveMs: 0, saveUnavailable: false, dropNextArrangeAck: false, primaryDown: true, backupDown: false, delayRebateMs: 0, zeroCertificates: false, signedOut: false };
   const databaseFetch = async (input, init) => {
@@ -125,12 +130,13 @@ export async function startCalculatorQa({ port = 0, largeHistory = false, html }
       if (name === "node:fs/promises" && filename === resolve(root, "app/calculator/raw/route.ts")) {
         return { readFile: async (path, encoding) => {
           assert.equal(resolve(path), resolve(root, "index.html"));
-          return (html ?? await readFile(path, encoding))
+          const source = html ?? await readFile(path, encoding);
+          return (pilot ? pilot.decorate(source) : source)
             .replace("https://of-sfg-rac-prd.energy.nsw.gov.au/calculate", "/qa/nsw-primary")
             .replace("https://rebate-portal-nsw-backup.vercel.app/api/calculate", "/qa/nsw-backup")
             .replace("https://data.gov.au/data/api/3/action/datastore_search", "/qa/gems")
             .replace(/<link[^>]*https:\/\/fonts\.[^>]*>/g, "")
-            .replace("<body>", '<body><div style="text-align:center;padding:6px;background:#fff3be;color:#301c00">LOCAL QA | Fictional data only</div>');
+            .replace("<body>", pilot ? "<body>" : '<body><div style="text-align:center;padding:6px;background:#fff3be;color:#301c00">LOCAL QA | Fictional data only</div>');
         } };
       }
       if (!name.startsWith(".")) return require(name);
@@ -177,6 +183,10 @@ export async function startCalculatorQa({ port = 0, largeHistory = false, html }
       });
       const response = await requestContext.run(context, async () => {
         if (!write && ["/", "/calculator/raw"].includes(url.pathname)) return raw.GET(request);
+        if (pilot && url.pathname.startsWith("/local-quote/")) {
+          if (faults.signedOut) return new Response(null, { status: 401 });
+          return pilot.handle(request, () => tables.user_calculator_data.find(row => row.user_id === actor.id)?.data);
+        }
         if (url.pathname === "/api/calculator-data" && ["GET", "PUT", "POST"].includes(method)) {
           if (!write) return save.GET(request);
           const body = await readCalculatorSavePayload(new Request(url, {

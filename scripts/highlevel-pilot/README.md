@@ -1,0 +1,69 @@
+# Local HighLevel quote pilot
+
+From the calculator checkout, using Node 24 with the project dependencies installed:
+
+```powershell
+node scripts/highlevel-pilot/server.mjs
+```
+
+Open either loopback address printed by the command. Each installer has its own
+in-memory QA server, sample contacts and example quote. Use **Current quote**,
+**Preview full quote**, select a split layout and **Review draft**. The download
+is a self-contained HTML sample, not an issued quote. For a new job, use **New
+quote from contact** and add equipment as usual. The QA rebate fixture supports
+Fujitsu General AOTG09KMTC/ASTG09KMTC and Fujitsu AOTH24KBTA/ARTH24KHTA.
+Use sample information only. Stop the servers with Ctrl+C.
+
+This is not a production integration. Nothing under this folder is imported by
+the live calculator. No OAuth, real contacts, credentials, CRM writes, automated
+messages or delivery endpoints. The templates are local representations, not
+copies of HighLevel's legal documents. Field mappings are for review only.
+The only verified deposit rule modelled is Green Energy's back-to-back split.
+Mixed split/ducted or multi-head proposals are outside this pilot.
+
+The draft reads a single saved option from the QA actor's snapshot, checks
+the matching business, unique sample contact, installation postcode, quote
+version, equipment, saved line prices and displayed totals. Rebate is never
+deducted again. Fractional cents from equal allocations use a single package
+price. Download revalidates the draft. No sales commission or cost breakdown is
+exported. Mock identities and the QA role cookie are not an authorisation system.
+
+```powershell
+node scripts/highlevel-pilot/verify.mjs
+node scripts/highlevel-pilot/verify-browser.mjs
+node scripts/highlevel-pilot/verify-connection.mjs
+node scripts/highlevel-pilot/verify-connected-browser.mjs
+```
+
+The browser checks require Playwright and Chrome (or set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`). They block all non-local requests.
+Screenshots and sample HTML go to `outputs/highlevel-local/`.
+
+## Calculator connection (not the QA server)
+
+The separate calculator route is disabled by default. Use only a dedicated
+private HighLevel sub-account OAuth app. Configure its redirect URI as
+`https://calculator.rebateportal.com.au/api/quote-crm/callback` and grant
+exactly `contacts.readonly` and `users.readonly`. Keep the app's install URL
+in `HIGHLEVEL_INSTALL_URL`, secret in `HIGHLEVEL_CLIENT_SECRET` and an independent
+random 32-byte hex encryption key in `HIGHLEVEL_COOKIE_KEY`, all server-only.
+Never log or paste credentials, callback codes, session cookies or customer data.
+Do not enable `HIGHLEVEL_ENABLED=1` until the approved release and access checks.
+Disable that flag and redeploy to remove the connection. The browser session is
+temporary, with no refresh-token storage, polling or background contact sync.
+
+Set HIGHLEVEL_PILOT_HASH to the lowercase SHA-256 hex digest of the one approved
+calculator user's auth ID, a colon and their lowercase email. HIGHLEVEL_PILOT_USER
+must be the matching HighLevel user ID. Missing values disable the integration.
+Only that signed-in salesperson with a matching email and explicit HighLevel location
+access can search their assigned contacts. The selected contact ID is checked
+again along with the saved quote, contact details and total before preview and
+download. Starting a quote from a contact uses the existing calculator controls.
+The connection has no CRM write or send operation. No existing quote is migrated.
+
+Before enabling customer delivery, verify the specific template version,
+deposit, acceptance terms, installation scope, selected contact and opportunity,
+actual rendered total and GST in a test account, automation behaviour and
+duplicate-send protection. The document send-template endpoint alone does not
+supply a price table. Do not substitute an estimate or change a live template
+without approval.
