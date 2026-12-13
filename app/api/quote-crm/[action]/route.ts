@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { isOwnerEmail } from "../../../../lib/admin";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { AccessError, businesses, calculatorOrigin, configuration, exchange, highLevelClient, pilotAccount, seal, unseal } from "../../../../lib/highlevel";
 import { DraftError, prepareDraft } from "../../../../lib/highlevel-draft.mjs";
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
 const cookie = { path: "/api/quote-crm", secure: true, httpOnly: true, sameSite: "lax" as const };
-const stateKey = "__Secure-calc-hl-state";
+const cookiePrefix = "__Secure-calc-hl-";
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
 type Context = { params: Promise<{ action: string }> };
 
@@ -17,16 +18,23 @@ async function workspace(id: unknown) {
   const auth = await db.auth.getUser();
   const uid = auth.data.user?.id;
   const email = auth.data.user?.email?.toLowerCase();
-  if (!uid || !email || auth.error || !pilotAccount(uid, email)) throw new AccessError();
+  if (!uid || !email || auth.error) throw new AccessError();
+  const account = pilotAccount(uid, email, isOwnerEmail(email));
+  if (!account) throw new AccessError();
   const { data, error } = await db.from("approved_users").select("business_id,is_locked,role").eq("email", email).single();
-  if (error || !data || data.is_locked !== false || data.role !== "salesperson") throw new AccessError();
-  // An admin viewing someone else's workspace never inherits that person's CRM access.
-  if (data.business_id !== business.id) {
+  if (error || !data || data.is_locked !== false || data.role !== account.role) throw new AccessError();
+  // Match the calculator's owner workspace access, narrowed to the two pinned
+  // NSW businesses. This does not grant membership or change CRM permissions.
+  if (account.role === "admin") {
+    const result = await db.from("businesses").select("id,name,operating_state").eq("id", business.id).single();
+    if (result.error || result.data?.id !== business.id || result.data.name !== business.name ||
+        result.data.operating_state !== "NSW") throw new AccessError();
+  } else if (data.business_id !== business.id) {
     const membership = await db.from("approved_user_businesses").select("business_id")
       .eq("email", email).eq("business_id", business.id).single();
     if (membership.error || membership.data?.business_id !== business.id) throw new AccessError();
   }
-  return { db, account: { id: uid, email }, business };
+  return { db, account, business };
 }
 
 export async function POST(request: Request, context: Context) {
@@ -42,21 +50,23 @@ export async function POST(request: Request, context: Context) {
     const { db, account, business } = await workspace(body.businessId);
     if (account.email !== body.account || body.viewing !== account.email) throw new AccessError();
     const jar = await cookies();
-    const sessionKey = "__Secure-calc-hl-" + business.key;
+    const sessionKey = cookiePrefix + account.prefix + business.key;
+    const stateKey = cookiePrefix + account.prefix + "state";
     if (action === "disconnect") {
       jar.set(sessionKey, "", { ...cookie, maxAge: 0 });
       jar.set(stateKey, "", { ...cookie, maxAge: 0 });
       return json({ disconnected: true });
     }
     if (action === "connect") {
-      const subject = randomBytes(32).toString("hex");
+      const subject = account.prefix + randomBytes(32).toString("hex");
       const value = seal(config.key, "state", { uid: account.id, business: business.id, expires: Date.now() + 600000, subject });
       jar.set(stateKey, value, { ...cookie, maxAge: 600 });
       config.install.searchParams.set("state", subject);
       return json({ url: config.install.href });
     }
     const ticket = unseal(config.key, "session", jar.get(sessionKey)?.value);
-    if (!ticket || ticket.uid !== account.id || ticket.business !== business.id) return json({ reconnect: true }, 401);
+    if (!ticket || ticket.uid !== account.id || ticket.business !== business.id ||
+        ticket.subject !== account.subject) return json({ reconnect: true }, 401);
     if (action === "search" && body.query === "") return json([]);
     const client = await highLevelClient(ticket, business, account);
     if (action === "search") return json(await client.search(String(body.query || "").trim()));
@@ -86,17 +96,26 @@ export async function GET(request: Request, context: Context) {
   const url = new URL(request.url);
   if (!config || (await context.params).action !== "callback" || url.origin !== calculatorOrigin) return json({}, 404);
   const jar = await cookies();
+  const challenge = url.searchParams.get("state");
+  const prefix = challenge?.startsWith("owner-") ? "owner-" : "";
+  const stateKey = cookiePrefix + prefix + "state";
   const state = unseal(config.key, "state", jar.get(stateKey)?.value);
-  jar.set(stateKey, "", { ...cookie, maxAge: 0 });
   const code = url.searchParams.get("code");
-  const failure = () => new Response("Could not connect. Check the selected account and return to the calculator.", { status: 403, headers });
-  if (!state || !code || url.searchParams.get("state") !== state.subject) return failure();
+  const failure = (message = "Could not connect. Return to the calculator and sign in for the selected business only.") =>
+    new Response(message, { status: 403, headers });
+  if (!state) return failure();
+  jar.set(stateKey, "", { ...cookie, maxAge: 0 });
+  if (!code || challenge !== state.subject) return failure();
   try {
     const { account, business } = await workspace(state.business);
-    if (account.id !== state.uid) return failure();
-    const ticket = await exchange(config, business, code, account.id);
-    await highLevelClient(ticket, business, account);
-    jar.set("__Secure-calc-hl-" + business.key, seal(config.key, "session", ticket),
+    if (account.id !== state.uid || account.prefix !== prefix) return failure();
+    const ticket = await exchange(config, business, code, account);
+    try { await highLevelClient(ticket, business, account); }
+    catch (error) {
+      if (error instanceof AccessError) return failure("HighLevel did not confirm your assigned access to this business. No connection was made.");
+      throw error;
+    }
+    jar.set(cookiePrefix + account.prefix + business.key, seal(config.key, "session", ticket),
       { ...cookie, maxAge: Math.floor((ticket.expires - Date.now()) / 1000) });
     return new Response("Connected to " + business.name + ". Return to the calculator and continue.", { headers });
   } catch { return failure(); }

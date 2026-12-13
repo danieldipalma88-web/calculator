@@ -1907,10 +1907,11 @@ export async function GET(request: Request) {
   );
 
   let currentHtml = injectCalculatorUpdateNotice(html, calculatorReleaseVersion());
-  if (process.env.HIGHLEVEL_ENABLED === "1" && approved.role === "salesperson" && !requestedEmail && !requestedPreview &&
+  if (process.env.HIGHLEVEL_ENABLED === "1" && (approved.role === "salesperson" || currentUserIsOwner) &&
+      !requestedEmail && !requestedPreview &&
       businessOperatingState === "NSW" && business?.id && new URL(request.url).origin === "https://calculator.rebateportal.com.au") {
     const { withHighLevelControls } = await import("../../../lib/highlevel");
-    currentHtml = withHighLevelControls(currentHtml, business, user.id, currentEmail);
+    currentHtml = withHighLevelControls(currentHtml, business, user.id, currentEmail, approved.role, currentUserIsOwner);
   }
   return calculatorTransferResponse(request, currentHtml, {
     headers: {

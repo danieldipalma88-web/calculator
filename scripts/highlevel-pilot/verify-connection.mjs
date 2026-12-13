@@ -18,8 +18,11 @@ function compile(file, dependencies, fetch) {
   }, fetch, { env });
   return exports;
 }
-const user = { id: "test-calc-user", email: "staff@example.test" };
-const subject = "test-highlevel-user";
+const sales = { id: "test-calc-user", email: "staff@example.test" };
+const owner = { id: "test-owner", email: "owner@example.test" };
+const salesSubject = "test-highlevel-user";
+const ownerSubject = "test-highlevel-owner";
+let user = sales, subject = salesSubject;
 const scopes = "contacts.readonly users.readonly";
 let account, location, member, locked, profile, grant, contact, saved, offline;
 const calls = [], reads = [], cookies = new Map();
@@ -28,7 +31,7 @@ cookies.set("sb-calculator-auth-token", { value: "untouched" });
 const jar = {
   get: k => cookies.get(k),
   set(k, value, options) {
-    assert.match(k, /^__Secure-calc-hl-(state|green|jimmy)$/);
+    assert.match(k, /^__Secure-calc-hl-(owner-)?(state|green|jimmy)$/);
     assert.equal(options.path, "/api/quote-crm");
     assert.ok(options.secure && options.httpOnly && options.sameSite === "lax");
     if (!options.maxAge) cookies.delete(k);
@@ -45,6 +48,11 @@ const db = {
       select(value) { columns = value; return this; },
       eq(k,v) { filters[k] = v; return this; },
       async single() {
+        if (table === "businesses") {
+          assert.equal(filters.id, location.id);
+          assert.equal(account.id, owner.id);
+          return {data: {id:location.id, name:location.name, operating_state:member ? "NSW" : "VIC"}};
+        }
         assert.equal(filters.email, user.email);
         if (table === "approved_users") return { data: { business_id: null, is_locked: locked, role } };
         if (table === "approved_user_businesses") return { data: member && filters.business_id === location.id ? {business_id: location.id} : null };
@@ -88,6 +96,7 @@ const api = compile("lib/highlevel.ts", { "node:crypto": { ...await import("node
 const routes = compile("app/api/quote-crm/[action]/route.ts", {
   "node:crypto": { randomBytes },
   "next/headers": { cookies: async () => jar },
+  "../../../../lib/admin": { isOwnerEmail: email => email === owner.email },
   "../../../../lib/supabase/server": { createSupabaseServerClient: async () => db },
   "../../../../lib/highlevel": api, "../../../../lib/highlevel-draft.mjs": draft
 }, () => assert.fail("Unexpected network access"));
@@ -130,21 +139,37 @@ for (const bad of [url.href + "+contacts.write", url.href.replace("marketplace."
 env.HIGHLEVEL_INSTALL_URL = url.href;
 const {key} = api.configuration();
 const html = readFileSync("index.html", "utf8");
-assert.equal(api.withHighLevelControls(html, {...location, id:"another"},user.id,user.email), html);
-assert.equal(api.withHighLevelControls(html, {...location, name:"another"},user.id,user.email), html);
-assert.equal(api.withHighLevelControls(html,location,"administrator",user.email), html);
-assert.equal(api.withHighLevelControls(html,location,user.id,"another@example.test"), html);
+assert.equal(api.withHighLevelControls(html, {...location, id:"another"},user.id,user.email,role,false), html);
+assert.equal(api.withHighLevelControls(html, {...location, name:"another"},user.id,user.email,role,false), html);
+assert.equal(api.withHighLevelControls(html,location,"administrator",user.email,role,false), html);
+assert.equal(api.withHighLevelControls(html,location,user.id,"another@example.test",role,false), html);
+const ownerHtml = () => api.withHighLevelControls(html,location,owner.id,owner.email,"admin",true);
+assert.equal(ownerHtml(),html);
+env.HIGHLEVEL_OWNER_HASH = createHash("sha256").update(owner.id + ":" + owner.email).digest("hex");
+env.HIGHLEVEL_OWNER_EMAIL = "crm-owner@example.test";
+env.HIGHLEVEL_OWNER_USER = salesSubject;
+assert.equal(ownerHtml(),html);
+env.HIGHLEVEL_OWNER_USER = ownerSubject;
+assert.equal(api.withHighLevelControls(html,location,owner.id,owner.email,"admin",false),html);
+assert.equal(api.withHighLevelControls(html,location,sales.id,sales.email,"admin",false),html);
+assert.equal(api.withHighLevelControls(html,location,owner.id,owner.email,"salesperson",true),html);
+assert.equal(api.withHighLevelControls(html,location,"unknown",owner.email,"admin",true),html);
+assert.match(ownerHtml(), /crm-owner@example\.test/);
 const sealed = api.seal(key, "state", {expires: Date.now() + 10000, subject});
 assert.equal(api.unseal(key, "state", sealed).subject, subject);
 assert.equal(api.unseal(key, "session", sealed), null);
 assert.equal(api.unseal(key, "state", "xx" + sealed.slice(3)), null);
 assert.equal(api.unseal(key, "state", api.seal(key, "state", { expires: Date.now()-1 })), null);
-for (location of api.businesses) {
+for (const isOwner of [false,true]) for (location of api.businesses) {
+  user = isOwner ? owner : sales;
+  role = isOwner ? "admin" : "salesperson";
+  subject = isOwner ? ownerSubject : salesSubject;
+  const crmEmail = isOwner ? env.HIGHLEVEL_OWNER_EMAIL : user.email;
   account = user; locked = false; member = true; offline = false;
-  const decorated = api.withHighLevelControls(html, location, user.id, user.email);
+  const decorated = api.withHighLevelControls(html, location, user.id, user.email,role,isOwner);
   assert.equal(decorated.split("Preview full quote").length, 2);
   assert.equal(decorated.split("GoHighLevel").length, 2);
-  profile = { email: user.email, id: subject, roles:{locationIds:[location.location]}, permissions:{contactsEnabled:true} };
+  profile = { email: crmEmail, id: subject, roles:{locationIds:[location.location]}, permissions:{contactsEnabled:true} };
   grant = { userId: subject, scope: scopes, userType: "Location", access_token:"synthetic-token", expires_in:86400, locationId:location.location };
   saved = createPilot(location.key).example;
   const [row] = saved.rows, [option] = saved.options;
@@ -157,7 +182,9 @@ for (location of api.businesses) {
   const before = structuredClone(saved);
   const count = calls.length;
   await expect(post("send"),404);
-  role = "admin"; await expect(post("connect"),403); role = "salesperson";
+  const rightRole = role;
+  role = isOwner ? "salesperson" : "admin"; await expect(post("connect"),403); role = rightRole;
+  await expect(post("connect", {viewing:isOwner ? sales.email : owner.email}),403);
   const otherState = await begin();
   account = { ...user, id:"different-id" };
   for (const action of ["connect", "disconnect", "search", "preview"]) await expect(post(action),403);
@@ -171,22 +198,28 @@ for (location of api.businesses) {
   locked = true; await expect(post("connect"),403); locked = false;
   account = null; await expect(post("connect"),403); account = user;
   const stale = await begin();
-  await expect(finish("wrong"),403); await expect(finish(stale),403);
+  await expect(finish(isOwner ? "owner-wrong" : "wrong"),403); await expect(finish(stale),403);
   assert.equal(calls.length, count);
   grant.locationId = "wrong-location"; await expect(finish(await begin()),403); grant.locationId = location.location;
   grant.userType = "Company"; await expect(finish(await begin()),403); grant.userType = "Location";
+  grant.approvedLocations = api.businesses.map(b=>b.location);
+  await expect(finish(await begin()),403);
+  grant.approvedLocations = [location.location];
   for (const bulk of [true, "true", null]) {
     grant.isBulkInstallation = bulk;
     await expect(finish(await begin()),403);
   }
   grant.isBulkInstallation = location.key === "green" ? false : undefined;
-  grant.userId = "different-user"; await expect(finish(await begin()),403); grant.userId = subject;
+  grant.userId = isOwner ? salesSubject : ownerSubject; await expect(finish(await begin()),403); grant.userId = subject;
   grant.scope += " contacts.write"; await expect(finish(await begin()),403); grant.scope = scopes;
-  profile.email = "wrong@example.test"; await expect(finish(await begin()),403); profile.email = user.email;
+  profile.email = isOwner ? owner.email : env.HIGHLEVEL_OWNER_EMAIL; await expect(finish(await begin()),403); profile.email = crmEmail;
+  profile.roles = {type:"agency",restrictSubAccount:false,locationIds:[]};
+  await expect(finish(await begin()),403);
+  profile.roles = {locationIds:[location.location]};
   const state = await begin();
   await expect(finish(state),200);
   await expect(finish(state),403);
-  const k = "__Secure-calc-hl-" + location.key;
+  const k = "__Secure-calc-hl-" + (isOwner ? "owner-" : "") + location.key;
   assert.ok(!cookies.get(k).value.includes("synthetic-token"));
   const health = calls.length;
   await expect(post("search",{query:""}),200);
@@ -206,11 +239,21 @@ for (location of api.businesses) {
   await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);
   await expect(post("preview",{...request, confirmedAddress:"different"}),409);
   contact.assignedTo = "other-user"; await expect(post("preview", request),403); contact.assignedTo = subject;
+  const otherKey = "__Secure-calc-hl-" + (isOwner ? "" : "owner-") + location.key;
+  const otherSession = api.seal(key,"session",{uid:isOwner ? sales.id : owner.id, subject:isOwner ? salesSubject : ownerSubject,
+    business:location.id,expires:Date.now()+60000,token:"synthetic-other"});
+  cookies.set(otherKey,{value:otherSession});
+  const ownTicket = cookies.get(k);
+  cookies.set(k,{value:otherSession});
+  await expect(post("search",{query:""}),401);
+  cookies.set(k,ownTicket);
   await expect(post("disconnect"),200);
+  assert.equal(cookies.get(otherKey).value,otherSession);
+  cookies.delete(otherKey);
   await expect(post("search"),401);
   assert.deepEqual(saved,before);
   assert.equal(cookies.get("sb-calculator-auth-token").value, "untouched");
-  console.log("PASS", location.key, "OAuth, scopes, session, membership, assignment, read-only preview and disconnect");
+  console.log("PASS", role, location.key, "OAuth, scopes, session, membership, assignment, read-only preview and disconnect");
 }
-assert.ok(calls.every(path => ["/oauth/token","/contacts/search","/users/"+subject,"/contacts/customer101"].includes(path)));
+assert.ok(calls.every(path => ["/oauth/token","/contacts/search","/users/"+salesSubject,"/users/"+ownerSubject,"/contacts/customer101"].includes(path)));
 console.log("No external requests, quote writes or dispatch methods.");

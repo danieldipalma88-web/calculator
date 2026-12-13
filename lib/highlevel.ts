@@ -15,9 +15,23 @@ const identifier = /^[a-zA-Z0-9_-]{8,80}$/;
 const scopes = "contacts.readonly users.readonly";
 const exactScopes = (value: unknown) => typeof value === "string" && value.trim().split(/\s+/).sort().join(" ") === scopes;
 
-export function pilotAccount(uid: string, email: string) {
-  return !!uid && !!email && createHash("sha256").update(uid + ":" + email.toLowerCase()).digest("hex") === process.env.HIGHLEVEL_PILOT_HASH;
+// The platform owner signs into HighLevel under a different address. Bind each
+// calculator identity to exactly one CRM identity, never just to an admin role.
+export function pilotAccount(id: string, email: string, platformOwner: boolean) {
+  if (!id || !email) return null;
+  const hash = createHash("sha256").update(id + ":" + email.toLowerCase()).digest("hex");
+  const salesUser = process.env.HIGHLEVEL_PILOT_USER;
+  if (!platformOwner && hash === process.env.HIGHLEVEL_PILOT_HASH && salesUser && identifier.test(salesUser)) {
+    return { id, email, role: "salesperson", subject: salesUser, crmEmail: email, prefix: "" } as const;
+  }
+  const subject = process.env.HIGHLEVEL_OWNER_USER;
+  const crmEmail = process.env.HIGHLEVEL_OWNER_EMAIL?.trim().toLowerCase();
+  if (!platformOwner || hash !== process.env.HIGHLEVEL_OWNER_HASH || hash === process.env.HIGHLEVEL_PILOT_HASH ||
+      !subject || subject === salesUser || !identifier.test(subject) || !crmEmail ||
+      !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/.test(crmEmail)) return null;
+  return { id, email, role: "admin", subject, crmEmail, prefix: "owner-" } as const;
 }
+type PilotAccount = NonNullable<ReturnType<typeof pilotAccount>>;
 
 export function configuration() {
   if (!/^[a-f0-9]{64}$/.test(process.env.HIGHLEVEL_PILOT_HASH || "") ||
@@ -38,8 +52,10 @@ export function configuration() {
 }
 export type Configuration = NonNullable<ReturnType<typeof configuration>>;
 
-export function withHighLevelControls(currentHtml: string, business: { id: string, name: string }, uid: string, email: string) {
-  if (!pilotAccount(uid, email) || !configuration() ||
+export function withHighLevelControls(currentHtml: string, business: { id: string, name: string }, uid: string, email: string,
+  role: string, platformOwner: boolean) {
+  const account = pilotAccount(uid, email, platformOwner);
+  if (!account || role !== account.role || !configuration() ||
       !businesses.some(item => item.id === business.id && item.name === business.name)) return currentHtml;
   // If the calculator markup changes, omit both actions rather than shipping a partial launcher.
   const markers = ["<h1>Master Quote Calculator</h1>", "Copy option info</button>", "</head>"];
@@ -53,7 +69,7 @@ export function withHighLevelControls(currentHtml: string, business: { id: strin
           async function openHighLevel(button,optionId){
             const label=button.textContent;
             button.disabled=true;button.textContent='Opening...';
-            try{const module=await import('/quote-preview.mjs');await module.openQuotePreview(optionId,true);}
+            try{const module=await import('/quote-preview.mjs');await module.openQuotePreview(optionId,true,${JSON.stringify(account.role === "admin" ? account.crmEmail : "")});}
             catch{showQuoteActionNotice('Unable to load HighLevel. Try again.');}
             finally{button.textContent=label;button.disabled=false;}
           }
@@ -95,29 +111,31 @@ async function request(path: string, init: RequestInit) {
   return response.json();
 }
 
-export async function exchange(config: Configuration, business: Business, code: string, uid: string) {
+export async function exchange(config: Configuration, business: Business, code: string, account: PilotAccount) {
   const token = await request("/oauth/token", { method: "POST", body: new URLSearchParams({
     code, grant_type: "authorization_code", user_type: "Location", client_id: config.clientId,
     client_secret: config.secret, redirect_uri: callbackUrl
   }) });
   // HighLevel may offer agency bulk installs even on a private app. Never accept one.
   if ((token.isBulkInstallation !== undefined && token.isBulkInstallation !== false) ||
-    token.locationId !== business.location || token.userType !== "Location" || token.userId !== process.env.HIGHLEVEL_PILOT_USER
+    token.locationId !== business.location || token.userType !== "Location" || token.userId !== account.subject
+    || (token.approvedLocations !== undefined && (!Array.isArray(token.approvedLocations) ||
+      token.approvedLocations.length > 1 || (token.approvedLocations.length === 1 && token.approvedLocations[0] !== business.location)))
     || !identifier.test(token.userId || "")
     || !exactScopes(token.scope) || typeof token.access_token !== "string" || !token.access_token
     || !Number.isSafeInteger(token.expires_in) || token.expires_in < 120) throw new AccessError();
   // No stored refresh token and no calls in the background.
-  return { business: business.id, uid, subject: String(token.userId), token: String(token.access_token),
+  return { business: business.id, uid: account.id, subject: account.subject, token: String(token.access_token),
     expires: Date.now() + Math.min(8 * 3600, token.expires_in - 60) * 1000 };
 }
 
-export async function highLevelClient(ticket: Ticket, business: Business, account: { id: string; email: string }) {
-  if (!pilotAccount(account.id, account.email) || ticket.subject !== process.env.HIGHLEVEL_PILOT_USER ||
+export async function highLevelClient(ticket: Ticket, business: Business, account: PilotAccount) {
+  if (ticket.subject !== account.subject ||
       ticket.business !== business.id || account.id !== ticket.uid || !ticket.token ||
       ticket.expires <= Date.now() || !identifier.test(ticket.subject)) throw new AccessError();
   const headers = { Authorization: "Bearer " + ticket.token };
   const profile = await request("/users/" + ticket.subject, { headers });
-  if (profile.id !== ticket.subject || profile.email?.toLowerCase() !== account.email ||
+  if (profile.id !== ticket.subject || profile.email?.toLowerCase() !== account.crmEmail ||
       profile.permissions?.contactsEnabled !== true || profile.deleted === true ||
       !Array.isArray(profile.roles?.locationIds) || !profile.roles.locationIds.includes(business.location)) throw new AccessError();
 

@@ -22,13 +22,18 @@ const browser = safari ? await webkit.launch() : await chromium.launch(process.e
   {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {channel:"chrome"});
 const btn = (p, name) => p.getByRole("button", {name,exact:true});
 try {
-  for (const company of businesses) {
+  for (const isOwner of [false,true]) for (const company of businesses) {
     const pilot = createPilot(company.key);
     const extended = company.key === "jimmy";
     if (extended) Object.assign(pilot.example.rows[0].state, {
       installAddons:["addonCondensatePump"], installAddonQuantities:{addonExtraPipeRun:2}
     });
-    pilot.decorate = html => withHighLevelControls(html,company,uid,email);
+    const actorId = isOwner ? "synthetic-owner" : uid;
+    if (isOwner) Object.assign(process.env,{
+      HIGHLEVEL_OWNER_HASH:createHash("sha256").update(actorId + ":" + email).digest("hex"),
+      HIGHLEVEL_OWNER_USER:"synthetic-owner-subject", HIGHLEVEL_OWNER_EMAIL:"owner-crm@example.test"
+    });
+    pilot.decorate = html => withHighLevelControls(html,company,actorId,email,isOwner ? "admin" : "salesperson",isOwner);
     const qa = await startCalculatorQa({pilot});
     const page = await browser.newPage({viewport: {width: company.key === "green" ? 1240 : 390, height:844},
       isMobile:extended,hasTouch:extended,serviceWorkers:"block"});
@@ -73,6 +78,7 @@ try {
       const dialog = page.locator("dialog[open]");
       const signIn = btn(dialog,"Sign in to GoHighLevel");
       await signIn.waitFor();
+      assert.ok((await dialog.innerText()).includes(isOwner ? "owner-crm@example.test" : email));
       assert.ok(!calls.includes("connect"));
       const [popup] = await Promise.all([page.waitForEvent("popup"),signIn.click()]);
       await popup.waitForURL(install.href);

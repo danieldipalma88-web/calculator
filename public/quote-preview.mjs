@@ -108,7 +108,7 @@ function download(draft, styles) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export async function openQuotePreview(id, connected = false) {
+export async function openQuotePreview(id, connected = false, loginEmail = "") {
   if (active) return;
   active = true;
   const lifetime = new AbortController();
@@ -171,7 +171,7 @@ export async function openQuotePreview(id, connected = false) {
       catch (error) {
         if (error.message !== "Reconnect HighLevel to continue.") throw error;
         get("title").textContent = "Connect GoHighLevel";
-        main.innerHTML = `<strong>${escape(business)}</strong><p>${escape(user.email)}</p>`;
+        main.innerHTML = `<strong>${escape(business)}</strong><p>${escape(loginEmail || user.email)}</p>`;
         action("Sign in to GoHighLevel", async () => {
           // Open on the user gesture, before awaiting the server, including on mobile Safari.
           const tab = window.open("about:blank", "_blank");
@@ -191,7 +191,7 @@ export async function openQuotePreview(id, connected = false) {
           main.append("Return here after signing in.");
           action("Continue", async () => {
             await api("search", { query: "" });
-            dialog.addEventListener("close", () => openQuotePreview(id, true), { once: true });
+            dialog.addEventListener("close", () => openQuotePreview(id, true, loginEmail), { once: true });
             dialog.close();
           });
         });

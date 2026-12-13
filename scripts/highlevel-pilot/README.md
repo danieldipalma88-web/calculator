@@ -58,8 +58,12 @@ must be the matching HighLevel user ID. Missing values disable the integration.
 Only the state-aware OAuth chooser can be used for sign-in. Never substitute
 a location's draft installation page: it cannot bind the callback to the user.
 Company grants and bulk installations are not supported.
-Only that signed-in salesperson with a matching email and explicit HighLevel location
-access can search their assigned contacts. The selected contact ID is checked
+An optional second binding uses HIGHLEVEL_OWNER_HASH (same digest format),
+HIGHLEVEL_OWNER_USER and HIGHLEVEL_OWNER_EMAIL (the CRM login). This requires
+the verified platform owner in their own admin session, never a preview.
+The two accounts have separate cookies. Each must use a single-location grant,
+the pinned CRM account and explicit HighLevel location access. Only assigned
+contacts can be searched. The selected contact ID is checked
 again along with the saved quote, contact details and total before preview and
 download. Starting a quote from a contact uses the existing calculator controls.
 The connection has no CRM write or send operation. No existing quote is migrated.
