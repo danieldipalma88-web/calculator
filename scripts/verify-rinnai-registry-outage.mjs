@@ -65,6 +65,20 @@ test('Dual HTTP outage retains every reviewed registration and exact identities 
   await unavailable(p('Other', model, optIn));
 });
 
+test('Both public feeds denying access preserves the same complete estimate without extra calls', async () => {
+  const expected = await lookup(provider());
+  feeds = [403, 403];
+  calls = [];
+  const hosted = provider();
+  assert.deepEqual(await lookup(hosted), expected);
+  assert.deepEqual(await lookup(hosted), expected);
+  assert.deepEqual(calls.sort(), [0, 1]);
+  for (const pair of [[403, healthy()[1]], [healthy()[0], 403], [403, 503], [403, 'malformed'], [403, 'network'], [401, 401]]) {
+    feeds = pair;
+    await unavailable(lookup(provider()));
+  }
+});
+
 test('Partial, malformed, rejected, truncated or arbitrary network failures are not complete outages', async () => {
   for (const pair of [[503, []], [[], 503], [503, 403], [429, 503], [500, 503], [503, 'malformed'], ['truncated', 503], ['network', 503]]) {
     feeds = pair;

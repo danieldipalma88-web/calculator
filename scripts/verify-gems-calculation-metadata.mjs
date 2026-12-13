@@ -452,7 +452,7 @@ try {
     const endpoint = new URL(input);
     assert.equal(endpoint.origin, sqlOrigin);
     requested.push(endpoint.searchParams.get("sql"));
-    return new Response(null, { status: 503 });
+    return new Response(null, { status: 403 });
   };
   const pair = "https://calculator.test/api/gems-model-metadata?brand=Rinnai&model=DONSR18B1%2FDINLR18B1";
   assert.equal((await outage.exports.GET(new Request(pair))).status, 409, "Older clients cannot silently take the first row");
@@ -467,7 +467,7 @@ try {
     assert.equal(Date.parse(result.snapshotAt), Date.parse(snapshot.capturedAt));
     assert.ok(result.expiresAt > outageTime && result.expiresAt <= outageTime + 300_000);
   }
-  assert.equal(requested.length, 2, "Retry during cooldown must not start more upstream reads");
+  assert.equal(requested.length, 2, "Retry during paired 403 cooldown must not start more upstream reads");
   assert.ok(GEMS_AIRCON_RESOURCE_IDS.every(id => requested.some(sql => sql.includes(id))));
 } finally { globalThis.fetch = originalFetch; }
 

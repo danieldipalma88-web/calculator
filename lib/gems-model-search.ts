@@ -10,6 +10,7 @@ export const GEMS_AIRCON_RESOURCE_IDS = [
 export const GEMS_VERIFIED_INVENTORY_SOURCE = Symbol("GEMS verified inventory source");
 
 class RegistryUnavailable extends Error {}
+class RegistryAccessDenied extends Error {}
 export class BothGemsFeedsOffline extends Error {}
 
 export function conservativeRegistrationIds(brand: string, model: string): readonly string[] | null {
@@ -372,6 +373,7 @@ export async function fetchGemsDatastoreRecords(options: {
         throw error;
       }).finally(() => clearTimeout(headerTimer));
       if (verified && [502, 503, 504].includes(response.status)) throw new RegistryUnavailable();
+      if (verified?.headerDeadlineMs && response.status === 403) throw new RegistryAccessDenied();
       if (!response.ok) throw new Error(`GEMS registry returned HTTP ${response.status}`);
       const payload = await response.json();
       const records = payload?.result?.records;
@@ -394,7 +396,10 @@ export async function fetchGemsDatastoreRecords(options: {
   if (verified?.headerDeadlineMs) {
     // Never treat partial evidence or a malformed registry as a confirmed service outage.
     const feeds = await Promise.allSettled(GEMS_AIRCON_RESOURCE_IDS.map(read));
-    if (feeds.every(feed => feed.status === "rejected" && feed.reason instanceof RegistryUnavailable)) {
+    // Both public exports can deny the hosted origin while returning 503 elsewhere.
+    // Only matching denials qualify. A single denial is never evidence of an outage.
+    if (feeds.every(feed => feed.status === "rejected" && feed.reason instanceof RegistryUnavailable) ||
+        feeds.every(feed => feed.status === "rejected" && feed.reason instanceof RegistryAccessDenied)) {
       throw new BothGemsFeedsOffline();
     }
     return feeds.flatMap(feed => {

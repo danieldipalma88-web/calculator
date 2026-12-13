@@ -49,8 +49,16 @@ try {
   await unavailable(lookup(brand,"AOTG09KMTC"));
   await unavailable(lookup(brand,model,{registrationEstimate:true}));
   assert.equal(calls,1);
+  state = [403,403];
+  const beforeDenied = calls;
+  assert.deepEqual(await provider()(brand,model),bridged);
+  assert.equal(calls,beforeDenied + 1, "Paired denials still require independent NSW confirmation");
+  confirmation = { ...official, model: "WRONG" };
+  await unavailable(provider()(brand,model));
+  confirmation = official;
+  for (state of [[403,[record]],[[record],403],[403,500],[401,401]]) await unavailable(provider()(brand,model));
   for (state of [[403,503],[503,[]],[503,[record]],[503,400],[503,200]]) await unavailable(provider()(brand,model));
-  assert.equal(calls,1);
+  assert.equal(calls,beforeDenied + 2);
   state = [502,504];
   for (const field of Object.keys(official)) {
     confirmation = {...official,[field]:"999"};
