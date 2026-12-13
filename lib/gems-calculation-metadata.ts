@@ -1,5 +1,6 @@
 import catalogue from "./public-rebate-catalogue.generated.json";
-import { conservativeRegistrationIds, fetchGemsDatastoreRecords, GEMS_AIRCON_RESOURCE_IDS, GEMS_VERIFIED_INVENTORY_SOURCE, isGemsMultiSplitOutdoorRecord, type GemsSearchRecord } from "./gems-model-search";
+import fujitsu from "./gems-aac8714.json";
+import { BothGemsFeedsOffline, conservativeRegistrationIds, fetchGemsDatastoreRecords, GEMS_AIRCON_RESOURCE_IDS, GEMS_VERIFIED_INVENTORY_SOURCE, isGemsMultiSplitOutdoorRecord, type GemsSearchRecord } from "./gems-model-search";
 
 export const GEMS_INVENTORY_REVALIDATE_SECONDS = 300;
 // Cached candidates are classified using this catalogue's package/component aliases.
@@ -25,8 +26,10 @@ const errors = {
 export class GemsCalculationMetadataError extends Error {
   readonly code: keyof typeof errors;
   readonly status: (typeof errors)[keyof typeof errors][0];
-  constructor(code: keyof typeof errors) {
+  readonly feedsOffline: boolean;
+  constructor(code: keyof typeof errors, feedsOffline = false) {
     super(errors[code][1]);
+    this.feedsOffline = feedsOffline;
     this.name = "GemsCalculationMetadataError";
     this.code = code;
     this.status = errors[code][0];
@@ -319,16 +322,20 @@ function selectCandidate(candidates: Candidate[], identities: Set<string>, now: 
 
 function boundedSingleFlight<T>(work: (key: string) => Promise<T>, now: () => number) {
   const pending = new Map<string, Promise<T>>();
-  const failures = new Map<string, number>();
+  const failures = new Map<string, { until: number; failure: GemsCalculationMetadataError }>();
   return (key: string): Promise<T> => {
     const active = pending.get(key);
     if (active) return active;
-    if ((failures.get(key) ?? 0) > now() || pending.size >= MAX_IN_FLIGHT) return Promise.reject(new GemsCalculationMetadataError("GEMS_UNAVAILABLE"));
+    const recent = failures.get(key);
+    if (recent && recent.until > now()) return Promise.reject(recent.failure);
+    if (pending.size >= MAX_IN_FLIGHT) return Promise.reject(new GemsCalculationMetadataError("GEMS_UNAVAILABLE"));
     failures.delete(key);
-    const promise = Promise.resolve().then(() => work(key)).catch(() => {
-      failures.set(key, now() + FAILURE_COOLDOWN_MS);
+    const promise = Promise.resolve().then(() => work(key)).catch(error => {
+      const failure = new GemsCalculationMetadataError("GEMS_UNAVAILABLE", error instanceof BothGemsFeedsOffline ||
+        (error instanceof GemsCalculationMetadataError && error.feedsOffline));
+      failures.set(key, { until: now() + FAILURE_COOLDOWN_MS, failure });
       if (failures.size > MAX_COOLDOWNS) failures.delete(failures.keys().next().value!);
-      return fail("GEMS_UNAVAILABLE");
+      throw failure;
     }).finally(() => pending.delete(key));
     pending.set(key, promise);
     return promise;
@@ -349,14 +356,54 @@ async function withinDeadline<T>(ms: number, work: (signal: AbortSignal) => Prom
 }
 
 const readGemsInventory: FetchInventory = (brands, signal) => fetchGemsDatastoreRecords({
-  limit: 10_000, revalidateSeconds: 0, verifiedInventory: { brands, signal },
+  limit: 10_000, revalidateSeconds: 0, verifiedInventory: {
+    brands, signal,
+    // Reserve time for NSW corroboration within the browser's ten-second budget.
+    ...(brands.includes("fujitsu general") ? { headerDeadlineMs: 5800 } : {}),
+  },
 });
+
+const fujitsuKey = brandKey(fujitsu.record.Brand);
+const fujitsuPair = modelIdentity(fujitsuKey, fujitsu.record.Model_No)!;
+const nswPair = fujitsu.record.Model_No.replace("/", "-");
+
+// The NSW estimator publishes this exact pair with the same precision as the
+// labelled register. Verify independently, but retain GEMS' full-precision ACOP.
+async function corroborateFujitsu(expected: Meta, signal: AbortSignal) {
+  const response = await fetch("https://estimator-sfg-rac-prd.energy.nsw.gov.au/commercial_hvac/metadata", {
+    method: "POST", cache: "no-store", redirect: "error", signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brand: fujitsu.record.Brand, model: nswPair }),
+  });
+  if (!response.ok) return fail("GEMS_UNAVAILABLE");
+  const data = await response.json();
+  if (data?.brand !== fujitsu.record.Brand || data.model !== nswPair || data.ExpDate !== fujitsu.record.ExpDate ||
+    data["Product Class"] !== expected["Product Class"] || data["Product Class Number"] !== "8" ||
+    data["Product Type"] !== expected["Product Type"] || data["Installation Type"] !== expected.Configuration2 ||
+    !requiredRatingKeys.every(field => numeric(data[field]) && (Number(data[field]) === Number(expected[field]) ||
+      (field === "Rated ACOP" && matchesRoundedLegacy(data[field], expected[field]))))) return fail("GEMS_UNAVAILABLE");
+}
 
 export function createGemsCalculationMetadata({
   fetchInventory = readGemsInventory, now = Date.now, wrapInventory = load => load, deadlineMs = DEADLINE_MS,
 }: { fetchInventory?: FetchInventory; now?: () => number; wrapInventory?: (load: ReadInventory) => ReadInventory; deadlineMs?: number } = {}) {
   const recent = new Map<string, Inventory>();
   const recoveryBridges = new WeakSet<Inventory>();
+  let lastFujitsu: Inventory | undefined;
+  function rememberFujitsu(inventory: Inventory) {
+    if (inventory.brand === fujitsuKey && (!lastFujitsu || inventory.verifiedAt >= lastFujitsu.verifiedAt)) lastFujitsu = inventory;
+  }
+  // Keep corroboration out of the shared inventory cache. It never replaces
+  // a successful registry response or prolongs the age of an expired inventory.
+  let confirmedAt = -Infinity;
+  const confirm = boundedSingleFlight(async () => {
+    const candidate = selectCandidate(inventoryCandidates([fujitsu.record], fujitsuKey, now()), new Set([fujitsuPair]), now());
+    if (now() < confirmedAt || now() - confirmedAt >= GEMS_INVENTORY_REVALIDATE_SECONDS * 1000) {
+      await withinDeadline(2400, signal => corroborateFujitsu(candidate.meta, signal));
+      confirmedAt = now();
+    }
+    return { candidate, verifiedAt: confirmedAt };
+  }, now);
   // Coalesce inside the cache loader too: Next can start background revalidation independently of the request read.
   const load = boundedSingleFlight(async (brand) => {
     const previous = recent.get(brand);
@@ -365,6 +412,7 @@ export function createGemsCalculationMetadata({
     const candidates = await withinDeadline(deadlineMs, async signal => inventoryCandidates(await fetchInventory(brandNames(brand), signal), brand, now()));
     const inventory: Inventory = { brand, verifiedAt: now(), candidates };
     if (Buffer.byteLength(JSON.stringify(inventory)) > MAX_INVENTORY_BYTES) return fail("GEMS_UNAVAILABLE");
+    rememberFujitsu(inventory);
     recent.delete(brand);
     recent.set(brand, inventory);
     if (recent.size > MAX_RECENT_INVENTORIES) recent.delete(recent.keys().next().value!);
@@ -376,6 +424,7 @@ export function createGemsCalculationMetadata({
     signal.throwIfAborted();
     const age = now() - inventory?.verifiedAt;
     if (inventory?.brand !== brand || !Array.isArray(inventory?.candidates) || !Number.isSafeInteger(inventory.verifiedAt) || !Number.isFinite(age) || age < 0) return fail("GEMS_UNAVAILABLE");
+    rememberFujitsu(inventory);
     if (age < GEMS_INVENTORY_MAX_AGE_MS) return inventory;
     // SWR may return a hard-expired entry while load is already refreshing it.
     // Join that refresh, or reuse its just-completed result without extending its age.
@@ -403,7 +452,35 @@ export function createGemsCalculationMetadata({
     const registrationIds = conservativeRegistrationIds(brand, model);
     // Older clients interpret provider failures as permission to use a single bundled row.
     if (registrationIds && !options.registrationEstimate) return fail("GEMS_MODEL_CONFLICT");
-    const inventory = await read(key);
+    let inventory: Inventory;
+    try {
+      inventory = await read(key);
+    } catch (error) {
+      if (!(error instanceof GemsCalculationMetadataError && error.feedsOffline) ||
+          key !== fujitsuKey || identity !== fujitsuPair || options.registrationEstimate ||
+          !["AOTG09KMTC/ASTG09KMTC", "ASTG09KMTC/AOTG09KMTC"].includes(model.toUpperCase().replace(/\s/g, ""))) throw error;
+      const { candidate, verifiedAt } = await confirm(key);
+      if (lastFujitsu) {
+        // A more recent withdrawal, absence, conflict or different registration is a veto.
+        const evidence = lastFujitsu.candidates.filter(row => identities.has(row.identity));
+        if (evidence.some(row => row.state === "rejected" || (row.registryExpiresAt !== null && row.registryExpiresAt <= now()))) {
+          return fail("GEMS_MODEL_REJECTED");
+        }
+        if (evidence.some(row => row.registration !== candidate.registration || row.registryExpiresAt !== candidate.registryExpiresAt)) {
+          return fail("GEMS_MODEL_CONFLICT");
+        }
+        const previous = selectCandidate(evidence, identities, now());
+        if (previous.registration !== candidate.registration || previous.registryExpiresAt !== candidate.registryExpiresAt ||
+          !requiredRatingKeys.every(field => Number(previous.meta[field]) === Number(candidate.meta[field])) ||
+          !descriptorKeys.every(field => canonicalDescriptor(field, String(previous.meta[field])) ===
+            canonicalDescriptor(field, String(candidate.meta[field])))) return fail("GEMS_UNAVAILABLE");
+      }
+      const expiresAt = Math.min(verifiedAt + GEMS_INVENTORY_REVALIDATE_SECONDS * 1000, candidate.registryExpiresAt ?? 0);
+      if (now() >= expiresAt) return fail("GEMS_UNAVAILABLE");
+      return { schemaVersion: 1 as const, meta: candidate.meta, brand: candidate.meta.brand, model: candidate.meta.model,
+        source: SOURCE, verifiedAt, expiresAt, corroboratedBy: "NSW estimator", registration: candidate.registration,
+        snapshotAt: fujitsu.capturedAt };
+    }
     const current = now();
     const maxAgeExpiry = inventory.verifiedAt + GEMS_INVENTORY_MAX_AGE_MS;
     if (current >= maxAgeExpiry) return fail("GEMS_UNAVAILABLE");

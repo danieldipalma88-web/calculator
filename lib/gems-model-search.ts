@@ -9,6 +9,9 @@ export const GEMS_AIRCON_RESOURCE_IDS = [
 ] as const;
 export const GEMS_VERIFIED_INVENTORY_SOURCE = Symbol("GEMS verified inventory source");
 
+class RegistryUnavailable extends Error {}
+export class BothGemsFeedsOffline extends Error {}
+
 export function conservativeRegistrationIds(brand: string, model: string): readonly string[] | null {
   const compact = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (compact(brand) === "RINNAI") {
@@ -311,7 +314,7 @@ export async function fetchGemsDatastoreRecords(options: {
   fields?: string[];
   limit?: number;
   revalidateSeconds: number;
-  verifiedInventory?: { brands: readonly string[]; signal: AbortSignal };
+  verifiedInventory?: { brands: readonly string[]; signal: AbortSignal; headerDeadlineMs?: number };
 }) {
   const limit = Math.min(Math.max(Math.floor(options.limit || 1000), 1), 10_000);
   const verified = options.verifiedInventory;
@@ -355,14 +358,20 @@ export async function fetchGemsDatastoreRecords(options: {
       const url = inventorySql
         ? `${GEMS_DATASTORE_SQL_API}?sql=${encodeURIComponent(inventorySql)}`
         : `${GEMS_DATASTORE_API}?${params.toString()}`;
+      const headerTimer = verified?.headerDeadlineMs ? setTimeout(() => controller.abort(), verified.headerDeadlineMs) : undefined;
+      const signal = headerTimer && verified ? AbortSignal.any([verified.signal, controller.signal]) : verified?.signal ?? controller.signal;
       const response = await fetch(url, {
-          signal: verified?.signal ?? controller.signal,
+        signal,
         headers: {
           Accept: "application/json",
           "User-Agent": "RebatePortalCalculator/1.0",
         },
           ...(verified ? { cache: "no-store" as const, redirect: "error" as const } : { next: { revalidate: options.revalidateSeconds } }),
-      });
+      }).catch(error => {
+        if (headerTimer && controller.signal.aborted && !verified?.signal.aborted) throw new RegistryUnavailable();
+        throw error;
+      }).finally(() => clearTimeout(headerTimer));
+      if (verified && [502, 503, 504].includes(response.status)) throw new RegistryUnavailable();
       if (!response.ok) throw new Error(`GEMS registry returned HTTP ${response.status}`);
       const payload = await response.json();
       const records = payload?.result?.records;
@@ -382,6 +391,17 @@ export async function fetchGemsDatastoreRecords(options: {
     }
   };
   // Calculations need raw evidence from every dataset, not the autocomplete ranking/dedupe.
+  if (verified?.headerDeadlineMs) {
+    // Never treat partial evidence or a malformed registry as a confirmed service outage.
+    const feeds = await Promise.allSettled(GEMS_AIRCON_RESOURCE_IDS.map(read));
+    if (feeds.every(feed => feed.status === "rejected" && feed.reason instanceof RegistryUnavailable)) {
+      throw new BothGemsFeedsOffline();
+    }
+    return feeds.flatMap(feed => {
+      if (feed.status === "rejected") throw feed.reason;
+      return feed.value;
+    });
+  }
   if (verified) return (await Promise.all(GEMS_AIRCON_RESOURCE_IDS.map(read))).flat();
   return collectGemsDatasets(read, limit);
 }
