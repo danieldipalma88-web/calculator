@@ -174,6 +174,12 @@ for (location of api.businesses) {
   await expect(finish("wrong"),403); await expect(finish(stale),403);
   assert.equal(calls.length, count);
   grant.locationId = "wrong-location"; await expect(finish(await begin()),403); grant.locationId = location.location;
+  grant.userType = "Company"; await expect(finish(await begin()),403); grant.userType = "Location";
+  for (const bulk of [true, "true", null]) {
+    grant.isBulkInstallation = bulk;
+    await expect(finish(await begin()),403);
+  }
+  grant.isBulkInstallation = location.key === "green" ? false : undefined;
   grant.userId = "different-user"; await expect(finish(await begin()),403); grant.userId = subject;
   grant.scope += " contacts.write"; await expect(finish(await begin()),403); grant.scope = scopes;
   profile.email = "wrong@example.test"; await expect(finish(await begin()),403); profile.email = user.email;

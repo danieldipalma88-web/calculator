@@ -100,7 +100,9 @@ export async function exchange(config: Configuration, business: Business, code: 
     code, grant_type: "authorization_code", user_type: "Location", client_id: config.clientId,
     client_secret: config.secret, redirect_uri: callbackUrl
   }) });
-  if (token.locationId !== business.location || token.userType !== "Location" || token.userId !== process.env.HIGHLEVEL_PILOT_USER
+  // HighLevel may offer agency bulk installs even on a private app. Never accept one.
+  if ((token.isBulkInstallation !== undefined && token.isBulkInstallation !== false) ||
+    token.locationId !== business.location || token.userType !== "Location" || token.userId !== process.env.HIGHLEVEL_PILOT_USER
     || !identifier.test(token.userId || "")
     || !exactScopes(token.scope) || typeof token.access_token !== "string" || !token.access_token
     || !Number.isSafeInteger(token.expires_in) || token.expires_in < 120) throw new AccessError();

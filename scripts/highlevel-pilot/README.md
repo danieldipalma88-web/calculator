@@ -55,6 +55,9 @@ temporary, with no refresh-token storage, polling or background contact sync.
 Set HIGHLEVEL_PILOT_HASH to the lowercase SHA-256 hex digest of the one approved
 calculator user's auth ID, a colon and their lowercase email. HIGHLEVEL_PILOT_USER
 must be the matching HighLevel user ID. Missing values disable the integration.
+Only the state-aware OAuth chooser can be used for sign-in. Never substitute
+a location's draft installation page: it cannot bind the callback to the user.
+Company grants and bulk installations are not supported.
 Only that signed-in salesperson with a matching email and explicit HighLevel location
 access can search their assigned contacts. The selected contact ID is checked
 again along with the saved quote, contact details and total before preview and
