@@ -437,6 +437,38 @@ try {
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.headers.get("retry-after"), "5");
   assert.equal((await unavailable.json()).code, "GEMS_UNAVAILABLE");
+
+  // Exercise the deployed GET contract on a cold start, including the retry
+  // button. Inject a fixed clock, not a synthetic inventory or a cached result.
+  const snapshot = JSON.parse(await readFile(new URL("../lib/gems-rinnai-registrations.json", import.meta.url), "utf8"));
+  const outageTime = Date.parse(snapshot.capturedAt) + 4 * 24 * hour;
+  const outage = { ...sandbox, exports: {}, require(name) {
+    if (name === "next/server" || name === "next/cache") return sandbox.require(name);
+    return { ...lib, createGemsCalculationMetadata: options => create({ ...options, now: () => outageTime }) };
+  } };
+  vm.runInNewContext(outputText, outage);
+  const requested = [];
+  globalThis.fetch = async input => {
+    const endpoint = new URL(input);
+    assert.equal(endpoint.origin, sqlOrigin);
+    requested.push(endpoint.searchParams.get("sql"));
+    return new Response(null, { status: 503 });
+  };
+  const pair = "https://calculator.test/api/gems-model-metadata?brand=Rinnai&model=DONSR18B1%2FDINLR18B1";
+  assert.equal((await outage.exports.GET(new Request(pair))).status, 409, "Older clients cannot silently take the first row");
+  assert.equal(requested.length, 0);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await outage.exports.GET(new Request(pair + "&registrationEstimate=lower-total-v1"));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const result = await response.json();
+    assert.equal(result.registrationEstimate.policy, "lower-total-v1");
+    assert.deepEqual(result.registrationEstimate.candidates.map(c => c.registration).sort(), ["AAC6720", "AAC8145", "AAC8199"]);
+    assert.equal(Date.parse(result.snapshotAt), Date.parse(snapshot.capturedAt));
+    assert.ok(result.expiresAt > outageTime && result.expiresAt <= outageTime + 300_000);
+  }
+  assert.equal(requested.length, 2, "Retry during cooldown must not start more upstream reads");
+  assert.ok(GEMS_AIRCON_RESOURCE_IDS.every(id => requested.some(sql => sql.includes(id))));
 } finally { globalThis.fetch = originalFetch; }
 
 console.log("Exact GEMS metadata: real GET envelope, aliases and components, registered outdoor, complete ratings, conflicts, expiry, single-flight, recovery, cap, provider failures and fetch/body deadlines passed.");

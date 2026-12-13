@@ -1,11 +1,15 @@
 import catalogue from "./public-rebate-catalogue.generated.json";
 import fujitsu from "./gems-aac8714.json";
+import rinnai from "./gems-rinnai-registrations.json";
 import { BothGemsFeedsOffline, conservativeRegistrationIds, fetchGemsDatastoreRecords, GEMS_AIRCON_RESOURCE_IDS, GEMS_VERIFIED_INVENTORY_SOURCE, isGemsMultiSplitOutdoorRecord, type GemsSearchRecord } from "./gems-model-search";
 
 export const GEMS_INVENTORY_REVALIDATE_SECONDS = 300;
 // Cached candidates are classified using this catalogue's package/component aliases.
 export const GEMS_INVENTORY_CACHE_KEYS = ["gems-calculation-inventory-v5", catalogue.sourceVersion];
 export const GEMS_INVENTORY_MAX_AGE_MS = 60 * 60 * 1000;
+// Match the existing saved-GEMS bridge's 30-day freshness limit. Successful
+// shared inventories renew the evidence; outage reads never renew its age.
+export const GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const DEADLINE_MS = 8000;
 const FAILURE_COOLDOWN_MS = 5000;
 const MAX_IN_FLIGHT = 8;
@@ -358,8 +362,10 @@ async function withinDeadline<T>(ms: number, work: (signal: AbortSignal) => Prom
 const readGemsInventory: FetchInventory = (brands, signal) => fetchGemsDatastoreRecords({
   limit: 10_000, revalidateSeconds: 0, verifiedInventory: {
     brands, signal,
-    // Reserve time for NSW corroboration within the browser's ten-second budget.
-    ...(brands.includes("fujitsu general") ? { headerDeadlineMs: 5800 } : {}),
+    // Fujitsu needs NSW corroboration; Rinnai's local validation needs only a
+    // small margin before the inventory deadline and browser's ten-second cap.
+    ...(brands.includes("fujitsu general") ? { headerDeadlineMs: 5800 }
+      : brands.includes("rinnai") ? { headerDeadlineMs: DEADLINE_MS - 100 } : {}),
   },
 });
 
@@ -390,8 +396,10 @@ export function createGemsCalculationMetadata({
   const recent = new Map<string, Inventory>();
   const recoveryBridges = new WeakSet<Inventory>();
   let lastFujitsu: Inventory | undefined;
-  function rememberFujitsu(inventory: Inventory) {
+  let lastRinnai: Inventory | undefined;
+  function rememberReviewedInventory(inventory: Inventory) {
     if (inventory.brand === fujitsuKey && (!lastFujitsu || inventory.verifiedAt >= lastFujitsu.verifiedAt)) lastFujitsu = inventory;
+    if (inventory.brand === "rinnai" && (!lastRinnai || inventory.verifiedAt >= lastRinnai.verifiedAt)) lastRinnai = inventory;
   }
   // Keep corroboration out of the shared inventory cache. It never replaces
   // a successful registry response or prolongs the age of an expired inventory.
@@ -412,7 +420,7 @@ export function createGemsCalculationMetadata({
     const candidates = await withinDeadline(deadlineMs, async signal => inventoryCandidates(await fetchInventory(brandNames(brand), signal), brand, now()));
     const inventory: Inventory = { brand, verifiedAt: now(), candidates };
     if (Buffer.byteLength(JSON.stringify(inventory)) > MAX_INVENTORY_BYTES) return fail("GEMS_UNAVAILABLE");
-    rememberFujitsu(inventory);
+    rememberReviewedInventory(inventory);
     recent.delete(brand);
     recent.set(brand, inventory);
     if (recent.size > MAX_RECENT_INVENTORIES) recent.delete(recent.keys().next().value!);
@@ -424,7 +432,7 @@ export function createGemsCalculationMetadata({
     signal.throwIfAborted();
     const age = now() - inventory?.verifiedAt;
     if (inventory?.brand !== brand || !Array.isArray(inventory?.candidates) || !Number.isSafeInteger(inventory.verifiedAt) || !Number.isFinite(age) || age < 0) return fail("GEMS_UNAVAILABLE");
-    rememberFujitsu(inventory);
+    rememberReviewedInventory(inventory);
     if (age < GEMS_INVENTORY_MAX_AGE_MS) return inventory;
     // SWR may return a hard-expired entry while load is already refreshing it.
     // Join that refresh, or reuse its just-completed result without extending its age.
@@ -453,36 +461,54 @@ export function createGemsCalculationMetadata({
     // Older clients interpret provider failures as permission to use a single bundled row.
     if (registrationIds && !options.registrationEstimate) return fail("GEMS_MODEL_CONFLICT");
     let inventory: Inventory;
+    let savedRegistrations = false;
     try {
       inventory = await read(key);
     } catch (error) {
-      if (!(error instanceof GemsCalculationMetadataError && error.feedsOffline) ||
-          key !== fujitsuKey || identity !== fujitsuPair || options.registrationEstimate ||
-          !["AOTG09KMTC/ASTG09KMTC", "ASTG09KMTC/AOTG09KMTC"].includes(model.toUpperCase().replace(/\s/g, ""))) throw error;
-      const { candidate, verifiedAt } = await confirm(key);
-      if (lastFujitsu) {
-        // A more recent withdrawal, absence, conflict or different registration is a veto.
-        const evidence = lastFujitsu.candidates.filter(row => identities.has(row.identity));
-        if (evidence.some(row => row.state === "rejected" || (row.registryExpiresAt !== null && row.registryExpiresAt <= now()))) {
-          return fail("GEMS_MODEL_REJECTED");
+      if (error instanceof GemsCalculationMetadataError && error.feedsOffline && key === "rinnai" && registrationIds && options.registrationEstimate) {
+        // Never replace newer registry evidence with the bundled snapshot, even
+        // when that evidence is absence, withdrawal, incomplete data or conflict.
+        const capturedAt = Date.parse(rinnai.capturedAt);
+        inventory = lastRinnai && lastRinnai.verifiedAt >= capturedAt ? lastRinnai : {
+          brand: key, verifiedAt: capturedAt,
+          candidates: inventoryCandidates(rinnai.records.map(({ resource, record }) => ({
+            ...record, [GEMS_VERIFIED_INVENTORY_SOURCE]: resource as GemsSearchRecord[typeof GEMS_VERIFIED_INVENTORY_SOURCE],
+          })), key, now()),
+        };
+        const age = now() - inventory.verifiedAt;
+        if (!Number.isFinite(age) || age < 0 || age >= GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS) return fail("GEMS_UNAVAILABLE");
+        if (inventory.candidates.some(row => identities.has(row.identity) && (row.state === "rejected"
+          || (row.registryExpiresAt !== null && row.registryExpiresAt <= now())))) return fail("GEMS_MODEL_REJECTED");
+        savedRegistrations = true;
+      } else {
+        if (!(error instanceof GemsCalculationMetadataError && error.feedsOffline) ||
+            key !== fujitsuKey || identity !== fujitsuPair || options.registrationEstimate ||
+            !["AOTG09KMTC/ASTG09KMTC", "ASTG09KMTC/AOTG09KMTC"].includes(model.toUpperCase().replace(/\s/g, ""))) throw error;
+        const { candidate, verifiedAt } = await confirm(key);
+        if (lastFujitsu) {
+          // A more recent withdrawal, absence, conflict or different registration is a veto.
+          const evidence = lastFujitsu.candidates.filter(row => identities.has(row.identity));
+          if (evidence.some(row => row.state === "rejected" || (row.registryExpiresAt !== null && row.registryExpiresAt <= now()))) {
+            return fail("GEMS_MODEL_REJECTED");
+          }
+          if (evidence.some(row => row.registration !== candidate.registration || row.registryExpiresAt !== candidate.registryExpiresAt)) {
+            return fail("GEMS_MODEL_CONFLICT");
+          }
+          const previous = selectCandidate(evidence, identities, now());
+          if (previous.registration !== candidate.registration || previous.registryExpiresAt !== candidate.registryExpiresAt ||
+            !requiredRatingKeys.every(field => Number(previous.meta[field]) === Number(candidate.meta[field])) ||
+            !descriptorKeys.every(field => canonicalDescriptor(field, String(previous.meta[field])) ===
+              canonicalDescriptor(field, String(candidate.meta[field])))) return fail("GEMS_UNAVAILABLE");
         }
-        if (evidence.some(row => row.registration !== candidate.registration || row.registryExpiresAt !== candidate.registryExpiresAt)) {
-          return fail("GEMS_MODEL_CONFLICT");
-        }
-        const previous = selectCandidate(evidence, identities, now());
-        if (previous.registration !== candidate.registration || previous.registryExpiresAt !== candidate.registryExpiresAt ||
-          !requiredRatingKeys.every(field => Number(previous.meta[field]) === Number(candidate.meta[field])) ||
-          !descriptorKeys.every(field => canonicalDescriptor(field, String(previous.meta[field])) ===
-            canonicalDescriptor(field, String(candidate.meta[field])))) return fail("GEMS_UNAVAILABLE");
+        const expiresAt = Math.min(verifiedAt + GEMS_INVENTORY_REVALIDATE_SECONDS * 1000, candidate.registryExpiresAt ?? 0);
+        if (now() >= expiresAt) return fail("GEMS_UNAVAILABLE");
+        return { schemaVersion: 1 as const, meta: candidate.meta, brand: candidate.meta.brand, model: candidate.meta.model,
+          source: SOURCE, verifiedAt, expiresAt, corroboratedBy: "NSW estimator", registration: candidate.registration,
+          snapshotAt: fujitsu.capturedAt };
       }
-      const expiresAt = Math.min(verifiedAt + GEMS_INVENTORY_REVALIDATE_SECONDS * 1000, candidate.registryExpiresAt ?? 0);
-      if (now() >= expiresAt) return fail("GEMS_UNAVAILABLE");
-      return { schemaVersion: 1 as const, meta: candidate.meta, brand: candidate.meta.brand, model: candidate.meta.model,
-        source: SOURCE, verifiedAt, expiresAt, corroboratedBy: "NSW estimator", registration: candidate.registration,
-        snapshotAt: fujitsu.capturedAt };
     }
     const current = now();
-    const maxAgeExpiry = inventory.verifiedAt + GEMS_INVENTORY_MAX_AGE_MS;
+    const maxAgeExpiry = inventory.verifiedAt + (savedRegistrations ? GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS : GEMS_INVENTORY_MAX_AGE_MS);
     if (current >= maxAgeExpiry) return fail("GEMS_UNAVAILABLE");
     const matches = inventory.candidates.filter(row => identities.has(row.identity));
     if (registrationIds && matches.some(row => row.state !== "rejected" && (row.registryExpiresAt === null || current < row.registryExpiresAt)
@@ -507,9 +533,13 @@ export function createGemsCalculationMetadata({
     }
     const evidenceExpiries = registrationIds ? matches.filter(row => row.state !== "rejected"
       && row.registryExpiresAt !== null && current < row.registryExpiresAt).map(row => row.registryExpiresAt!) : [];
-    const expiresAt = Math.min(maxAgeExpiry, ...candidates.map(row => row.registryExpiresAt ?? Infinity), ...evidenceExpiries);
+    const expiresAt = Math.min(maxAgeExpiry, ...(savedRegistrations ? [current + GEMS_INVENTORY_REVALIDATE_SECONDS * 1000] : []),
+      ...candidates.map(row => row.registryExpiresAt ?? Infinity), ...evidenceExpiries);
+    // Validate the response now, but expose the actual registry evidence date
+    // separately and never extend its freshness or registration expiry.
     return { schemaVersion: 1 as const, meta: candidate.meta, brand: candidate.meta.brand, model: candidate.meta.model,
-      source: SOURCE, verifiedAt: inventory.verifiedAt, expiresAt,
+      source: SOURCE, verifiedAt: savedRegistrations ? current : inventory.verifiedAt, expiresAt,
+      ...(savedRegistrations ? { snapshotAt: new Date(inventory.verifiedAt).toISOString(), outageFallback: "saved-verified-registrations" as const } : {}),
       ...(registrationIds ? { registrationEstimate: { policy: "lower-total-v1" as const,
         candidates: candidates.map(row => ({ registration: row.registration!, meta: row.meta })) } } : {}) };
   };

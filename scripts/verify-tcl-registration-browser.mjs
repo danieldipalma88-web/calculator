@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '..');
 const html = await readFile(resolve(root, 'index.html'), 'utf8');
 const rinnai = process.env.RINNAI_REGISTRATION_TEST === '1';
 const brand = rinnai ? 'Rinnai' : 'TCL';
-const fixture = JSON.parse(await readFile(resolve(root, `scripts/fixtures/${rinnai ? 'rinnai-registration-estimates-20261210' : 'tcl-registration-estimates-20261112'}.json`), 'utf8'));
+const fixture = JSON.parse(await readFile(resolve(root, rinnai ? 'lib/gems-rinnai-registrations.json' : 'scripts/fixtures/tcl-registration-estimates-20261112.json'), 'utf8'));
 const records = fixture.records.map(({ resource, record }) => ({ ...record, [GEMS_VERIFIED_INVENTORY_SOURCE]: resource }));
 const lookup = createGemsCalculationMetadata({ fetchInventory: async () => records });
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE_PATH);

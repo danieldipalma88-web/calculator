@@ -10,7 +10,7 @@ import { createFrontendCalculator } from './monitor-nsw-postcodes-helpers.mjs';
 register('./monitor-nsw-postcodes-loader.mjs', import.meta.url);
 const { createGemsCalculationMetadata } = await import('../lib/gems-calculation-metadata.ts');
 const { conservativeRegistrationIds, GEMS_VERIFIED_INVENTORY_SOURCE: source, GEMS_AIRCON_RESOURCE_IDS: resources } = await import('../lib/gems-model-search.ts');
-const fixture = JSON.parse(await readFile(new URL('./fixtures/rinnai-registration-estimates-20261210.json', import.meta.url)));
+const fixture = JSON.parse(await readFile(new URL('../lib/gems-rinnai-registrations.json', import.meta.url)));
 const records = fixture.records.map(({resource,record})=>({...record,[source]:resource}));
 const now = Date.parse(fixture.capturedAt);
 const fixed = (rows=records) => createGemsCalculationMetadata({fetchInventory:async()=>rows,now:()=>now});
@@ -70,7 +70,7 @@ test('Whole-registration minimum across climates, installation types and rates w
   for(const model of models){
     const ids=conservativeRegistrationIds('Rinnai',model);
     const {registrationEstimate:{candidates}}=await fixed()('Rinnai',model,optIn);
-    for(const postcode of ['2770','2756','2550','2575']) for(const installType of ['new','replacement']){
+    for(const postcode of ['2777','2770','2756','2550','2575']) for(const installType of ['new','replacement']){
       const results=[];
       for(const {registration,meta} of candidates){
         results.push({...await frontend.calculate({postcode,installType,airConditionerType:'ducted_single_split_system',metadata:meta}),registration});
