@@ -1187,10 +1187,14 @@ function formatMoney(value: number) {
   return value.toLocaleString("en-AU", { style: "currency", currency: "AUD" });
 }
 
+function wonAmountLabel(option: WonOption, metric: keyof WonReportAmounts) {
+  const amount = option.review?.amounts[metric];
+  return amount != null && Number.isFinite(amount) ? formatMoney(amount) : "Incomplete";
+}
+
 function wonOutstandingLabel(option: WonOption) {
   if (option.paidInAt && option.paidOutAt) return formatMoney(0);
-  const amount = option.review?.amounts[option.paidInAt ? "salespersonCommissionTotal" : "agencyCommissionTotal"];
-  return amount != null && Number.isFinite(amount) ? formatMoney(amount) : "Incomplete";
+  return wonAmountLabel(option, option.paidInAt ? "salespersonCommissionTotal" : "agencyCommissionTotal");
 }
 
 function formatShortDate(value: string) {
@@ -1495,18 +1499,8 @@ function wonExportScript() {
     if (mode === "delete") detail += " This cannot be undone.";
     return detail;
   }
-  function updateSelectedTotals() {
-    var totalsNodes = Array.prototype.slice.call(document.querySelectorAll("[data-won-selected-totals]"));
-    if (!totalsNodes.length) return;
-    var cards = selectedWonCards();
-    if (!cards.length) {
-      totalsNodes.forEach(function(node){
-        node.hidden = true;
-        node.textContent = "";
-      });
-      return;
-    }
-    var totals = cards.reduce(function(total, card){
+  function wonCardTotals(cards) {
+    return cards.reduce(function(total, card){
       if (card.getAttribute("data-payment-paid-in") !== "true") {
         total.agencyOutstanding += numberFromCard(card, "data-won-agency-total");
         total.agencyMissing ||= card.getAttribute("data-won-agency-missing") === "true";
@@ -1521,6 +1515,19 @@ function wonExportScript() {
       total.installerProfitMissing ||= card.getAttribute("data-won-profit-missing") === "true";
       return total;
     }, { agencyOutstanding: 0, salesOutstanding: 0, agencyProfit: 0, installerProfit: 0 });
+  }
+  function updateSelectedTotals() {
+    var totalsNodes = Array.prototype.slice.call(document.querySelectorAll("[data-won-selected-totals]"));
+    if (!totalsNodes.length) return;
+    var cards = selectedWonCards();
+    if (!cards.length) {
+      totalsNodes.forEach(function(node){
+        node.hidden = true;
+        node.textContent = "";
+      });
+      return;
+    }
+    var totals = wonCardTotals(cards);
     var text = "Selected " + cards.length + ": Agency outstanding " + (totals.agencyMissing ? "Incomplete" : currency(totals.agencyOutstanding)) +
       " | Commission unpaid " + (totals.salesMissing ? "Incomplete" : currency(totals.salesOutstanding)) +
       " | Agency profit inc GST " + (totals.agencyProfitMissing ? "Incomplete" : currency(totals.agencyProfit)) +
@@ -1697,13 +1704,7 @@ function wonExportScript() {
     var visibleCards = baseCards.filter(function(card){
       return !card.hidden && cardMatchesPaymentFilters(card, activePayments);
     });
-    var totals = visibleCards.reduce(function(total, card){
-      total.quotes += 1;
-      if (card.getAttribute("data-payment-paid-in") !== "true") total.agencyOutstanding += numberFromCard(card, "data-won-agency-total");
-      if (card.getAttribute("data-payment-paid-out") !== "true") total.salesOutstanding += numberFromCard(card, "data-won-sales-total");
-      total.agencyProfit += numberFromCard(card, "data-won-agency-profit-total");
-      return total;
-    }, { quotes: 0, agencyOutstanding: 0, salesOutstanding: 0, agencyProfit: 0 });
+    var totals = wonCardTotals(visibleCards);
     var context = document.querySelector("[data-mobile-summary-context]");
     var quoteCount = document.querySelector("[data-mobile-summary-quotes]");
     var agencyOutstanding = document.querySelector("[data-mobile-summary-agency-outstanding]");
@@ -1716,10 +1717,10 @@ function wonExportScript() {
       });
       context.textContent = names.length ? names.join(", ") : "All salespeople";
     }
-    if (quoteCount) quoteCount.textContent = String(totals.quotes);
-    if (agencyOutstanding) agencyOutstanding.textContent = currency(totals.agencyOutstanding);
-    if (salesOutstanding) salesOutstanding.textContent = currency(totals.salesOutstanding);
-    if (agencyProfit) agencyProfit.textContent = currency(totals.agencyProfit);
+    if (quoteCount) quoteCount.textContent = String(visibleCards.length);
+    if (agencyOutstanding) agencyOutstanding.textContent = totals.agencyMissing ? "Incomplete" : currency(totals.agencyOutstanding);
+    if (salesOutstanding) salesOutstanding.textContent = totals.salesMissing ? "Incomplete" : currency(totals.salesOutstanding);
+    if (agencyProfit) agencyProfit.textContent = totals.agencyProfitMissing ? "Incomplete" : currency(totals.agencyProfit);
   }
   function updatePaymentFilterButtons(activePayments) {
     setActivePaymentFilters(activePayments);
@@ -5780,19 +5781,19 @@ export default async function AdminUsersPage({
                   </div>
                 </div>
                 <div className="won-payment-details">
-                  <div className="won-payment-line"><span>Agency payment</span><strong>{formatMoney(option.agencyCommissionTotal)}</strong><em>{option.paidInAt ? "Received" : option.paymentRequestedAt ? "Awaiting agency payment" : "Not requested"}</em><small>{option.paidInAt ? `Received ${formatShortDate(option.paidInAt)}` : option.paymentRequestedAt ? `Requested ${formatShortDate(option.paymentRequestedAt)}` : "No request date"}</small></div>
-                  <div className="won-payment-line"><span>Salesperson commission</span><strong>{formatMoney(option.salespersonCommissionTotal)}</strong><em>{option.paidOutAt ? "Paid" : option.paidInAt ? "Commission to pay" : "Not paid"}</em><small>{option.paidOutAt ? `Paid ${formatShortDate(option.paidOutAt)}` : option.userName}</small></div>
+                  <div className="won-payment-line"><span>Agency payment</span><strong>{wonAmountLabel(option, "agencyCommissionTotal")}</strong><em>{option.paidInAt ? "Received" : option.paymentRequestedAt ? "Awaiting agency payment" : "Not requested"}</em><small>{option.paidInAt ? `Received ${formatShortDate(option.paidInAt)}` : option.paymentRequestedAt ? `Requested ${formatShortDate(option.paymentRequestedAt)}` : "No request date"}</small></div>
+                  <div className="won-payment-line"><span>Salesperson commission</span><strong>{wonAmountLabel(option, "salespersonCommissionTotal")}</strong><em>{option.paidOutAt ? "Paid" : option.paidInAt ? "Commission to pay" : "Not paid"}</em><small>{option.paidOutAt ? `Paid ${formatShortDate(option.paidOutAt)}` : option.userName}</small></div>
                 </div>
                 <details className="won-financial-details">
                 <summary>Quote amounts and profit</summary>
                 <div className="won-metrics">
                   <div><span>Systems</span><strong>{option.systemCount}</strong></div>
-                  <div><span>Customer</span><strong>{formatMoney(option.customerTotal)}</strong></div>
+                  <div><span>Customer</span><strong>{wonAmountLabel(option, "customerTotal")}</strong></div>
                   <div><span>Rebate</span><strong>{formatMoney(option.rebateTotal)}</strong></div>
-                  <div><span>Agency comm</span><strong>{formatMoney(option.agencyCommissionTotal)}</strong></div>
-                  <div><span>Sales comm</span><strong>{formatMoney(option.salespersonCommissionTotal)}</strong></div>
-                  <div className="agency-profit-metric"><span>Agency profit inc GST</span><strong>{formatMoney(option.agencyProfitAfterSalesTotal)}</strong></div>
-                  <div><span>Installer profit</span><strong>{formatMoney(option.installerProfitTotal)}</strong></div>
+                  <div><span>Agency comm</span><strong>{wonAmountLabel(option, "agencyCommissionTotal")}</strong></div>
+                  <div><span>Sales comm</span><strong>{wonAmountLabel(option, "salespersonCommissionTotal")}</strong></div>
+                  <div className="agency-profit-metric"><span>Agency profit inc GST</span><strong>{wonAmountLabel(option, "agencyProfitAfterSalesTotal")}</strong></div>
+                  <div><span>Installer profit</span><strong>{wonAmountLabel(option, "installerProfitTotal")}</strong></div>
                 </div>
                 </details>
                 <div className="won-lines">

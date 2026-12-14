@@ -95,11 +95,11 @@ vm.runInNewContext(ts.transpileModule(scriptNode.getText(syntax), { compilerOpti
 const scriptAst = ts.createSourceFile('won-runtime.js', scriptScope.wonExportScript(), ts.ScriptTarget.Latest, true);
 const summaryFunctions = [];
 function visitSummary(node) {
-  if (ts.isFunctionDeclaration(node) && ['updateSelectedTotals', 'updateMobileFilterSummary'].includes(node.name?.text)) summaryFunctions.push(node.getText(scriptAst));
+  if (ts.isFunctionDeclaration(node) && ['wonCardTotals', 'updateSelectedTotals', 'updateMobileFilterSummary'].includes(node.name?.text)) summaryFunctions.push(node.getText(scriptAst));
   ts.forEachChild(node, visitSummary);
 }
 visitSummary(scriptAst);
-assert.equal(summaryFunctions.length, 2);
+assert.equal(summaryFunctions.length, 3);
 const card = (received, paid, sales, agency = 1000) => ({
   getAttribute: name => ({
     'data-payment-paid-in': received ? 'true' : 'false',
@@ -139,6 +139,19 @@ for (const [cards, unpaid, agencyOutstanding] of [
   assert.ok(selectedTotals.textContent.includes(`Agency outstanding $${agencyOutstanding.toFixed(2)}`));
   assert.equal(summaryNodes['[data-mobile-summary-sales-outstanding]'].textContent, '$' + unpaid.toFixed(2), 'Overall total agrees with selected unpaid commission before and after agency receipt');
   assert.equal(summaryNodes['[data-mobile-summary-agency-outstanding]'].textContent, '$' + agencyOutstanding.toFixed(2));
+}
+for (const received of [false, true]) {
+  const base = card(received, false, 197.17, 0);
+  const incomplete = { getAttribute: name => ['data-won-agency-missing', 'data-won-agency-profit-missing'].includes(name)
+    ? 'true' : base.getAttribute(name) };
+  summaryCards = [card(false, false, 20, 50), incomplete];
+  totalsScope.updateSelectedTotals();
+  totalsScope.updateMobileFilterSummary([], ['all'], '');
+  const expected = received ? '$50.00' : 'Incomplete';
+  assert.ok(selectedTotals.textContent.includes('Agency outstanding ' + expected));
+  assert.equal(summaryNodes['[data-mobile-summary-agency-outstanding]'].textContent, expected);
+  assert.equal(summaryNodes['[data-mobile-summary-agency-profit]'].textContent, 'Incomplete');
+  assert.equal(summaryNodes['[data-mobile-summary-sales-outstanding]'].textContent, '$217.17');
 }
 summaryCards = [];
 totalsScope.updateSelectedTotals();

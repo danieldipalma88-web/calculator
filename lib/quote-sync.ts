@@ -173,13 +173,18 @@ function preserveProjectedFinancials(existing: SyncRecord | undefined, next: Syn
     if (typeof existing[key] !== "number" || !Number.isFinite(existing[key])) return next;
   }
   if (!existing.type || !["Retained", "Expense"].includes(String(existing.labourTreatment))) return next;
-  const winMetadata = new Set([
+  const rowMetadata = new Set([
     "syncUpdatedAt", "wonAt", "wonByEmail", "wonByName", "installationAddress", "googlePlaceId",
     "installationLatitude", "installationLongitude", "proposedInstallationDate",
   ]);
+  // A rename touches every projected row. The option ID, not its label, ties it to the quote.
+  if (typeof existing.optionId === "string" && existing.optionId.trim() && existing.optionId === next.optionId &&
+      typeof existing.optionName === "string" && typeof next.optionName === "string" && next.optionName.trim()) {
+    rowMetadata.add("optionName");
+  }
   const context = (record: SyncRecord, root = false): SyncRecord => Object.fromEntries(
     Object.entries(record)
-      .filter(([key]) => !financial.test(key) && !(root && winMetadata.has(key)))
+      .filter(([key]) => !financial.test(key) && !(root && rowMetadata.has(key)))
       .map(([key, value]) => [key, key === "state" && quoteObject(value) ? context(value) : value]),
   );
   if (quoteCanonical(context(existing, true)) !== quoteCanonical(context(next, true))) return next;

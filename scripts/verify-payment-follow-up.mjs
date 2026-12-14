@@ -86,7 +86,7 @@ assert.equal(pageFile.parseDiagnostics.length, 0, "admin users page parses");
 assert.ok(page.includes("<PaymentFollowUpNotice"), "admin page renders the follow-up notice");
 assert.ok(page.includes("wonOptions.filter((option) => !option.recoveredFromBackup).map((option) => ({"), "notice uses canonical wonOptions and excludes recovered backups");
 assert.ok(page.includes("key: wonOptionDomKey(option)"), "notice uses the canonical job key for review handoff");
-assert.ok(/isOwnerEmail\(currentEmail\)\s*\?\s*<PaymentFollowUpNotice\b/.test(page), "notice is rendered only in the Daniel owner-email branch");
+assert.ok(/isOwnerEmail\(currentEmail\)\s*\?\s*loadWonJobs\s*\?\s*<PaymentFollowUpNotice\b/.test(page), "only the owner can see the notice with Won Jobs loaded");
 assert.ok(!/isOwnerEmail\(currentEmail\)[\s\S]{0,250}<PaymentFollowUpNotice\b[\s\S]{0,250}:\s*<PaymentFollowUpNotice\b/.test(page), "no alternate non-owner notice branch");
 assert.ok(!/(?:fetch\s*\(|createSupabaseServerClient\s*\(|from\s*\(["'](?:won|jobs|payment)["']\s*\))/i.test(noticeSource), "notice adds no API or database call");
 assert.ok(!/fetch\s*\(/.test(page.slice(Math.max(0, page.indexOf("<PaymentFollowUpNotice") - 1200), page.indexOf("<PaymentFollowUpNotice") + 1200)), "notice integration adds no local fetch");
@@ -129,6 +129,7 @@ const section = {
 };
 const search = { value: "stale search" };
 const reviewScope = {
+  activeWonGroup: null,
   document: {
     querySelector: selector => selector === ".won-options-section" ? section : selector === "[data-won-search]" ? search : null,
     getElementById: id => id === "admin-tab-jobs" ? { click: () => openedTab.push(id) } : null,
@@ -237,8 +238,9 @@ const canonicalJob = overrides => ({
 const unpaidLive = canonicalJob();
 const paidHistoricalBackup = canonicalJob({
   recoveredFromBackup: true, sourceId: "backup:archive:current", paymentStatus: "payment_complete",
-  wonAt: "2025-12-25T00:00:00Z",
 });
+const separateWin = { ...paidHistoricalBackup, wonAt: "2025-12-25T00:00:00Z" };
+assert.equal(canonicalScope.canonicalWonOptions([unpaidLive, separateWin]).length, 2, "different wins must not share payment history");
 for (const ordered of [[paidHistoricalBackup, unpaidLive], [unpaidLive, paidHistoricalBackup]]) {
   const canonical = canonicalScope.canonicalWonOptions(ordered);
   assert.equal(canonical.length, 1, "duplicate live and recovered records canonicalize to one job");

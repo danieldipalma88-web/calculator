@@ -606,7 +606,7 @@ const selectionContext = vm.createContext({
   applyWonSalespersonFilter: () => cards.forEach((card) => { card.hidden = !selectionContext.wonCardInGroup(card); }),
 });
 vm.runInContext([
-  "wonCardInGroup", "clearWonGroupAndChecks", "writeWonBatchInputs", "updateSelectedTotals", "reopenWonBatch",
+  "wonCardInGroup", "clearWonGroupAndChecks", "writeWonBatchInputs", "wonCardTotals", "updateSelectedTotals", "reopenWonBatch",
 ].map((name) => find(runtime, name)).join("\n"), selectionContext);
 const event = { detail: { ids: [ids[0], ids[1], "f".repeat(64)], opened: false } };
 selectionContext.reopenWonBatch(event);

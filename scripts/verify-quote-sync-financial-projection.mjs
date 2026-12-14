@@ -70,6 +70,26 @@ test("real limited edit response survives a newer first-win snapshot", () => {
   assert.deepEqual(incoming, before, "Do not mutate the client projection");
 });
 
+test("a restricted quote rename followed by a win keeps the original agency payment", () => {
+  const stored = { ...clone(edited.row), optionName: "Original label" };
+  const visible = row => rows(visibleCalculatorData({ [rowKeys[0]]: JSON.stringify([row]) }, false, true))[0];
+  const renamed = { ...visible(stored), optionName: "Updated label", syncUpdatedAt: 2000 };
+  assert.equal(renamed.agencyCommissionInc, undefined);
+  const saved = mergeRow(stored, renamed);
+  assert.deepEqual(saved, { ...stored, optionName: renamed.optionName, syncUpdatedAt: 2000 });
+  const won = mergeRow(saved, { ...visible(saved), ...wonFields, syncUpdatedAt: 3000 });
+  assertFinancials(won, stored);
+  assert.equal(won.optionName, renamed.optionName);
+  assert.equal(visible(won).agencyCommissionInc, undefined);
+  assert.equal(visible(won).state.agencyCommissionRate, undefined);
+  for (const change of [
+    { optionId: "other" }, { state: { ...renamed.state, businessId: "other" } },
+    { finalInc: renamed.finalInc + 1 }, { salespersonCommissionInc: 1 }, { optionName: "" },
+  ]) {
+    assert.equal(mergeRow(stored, { ...renamed, ...change }).agencyCommissionInc, undefined);
+  }
+});
+
 test("complete snapshots skip financial context canonicalization", () => {
   const pricingContext = Object.defineProperty({}, "value", {
     enumerable: true,
