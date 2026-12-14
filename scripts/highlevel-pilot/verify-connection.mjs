@@ -90,9 +90,16 @@ const api = compile("lib/highlevel.ts", { "node:crypto": { ...await import("node
     assert.equal(init.method, "POST");
     const query = JSON.parse(init.body);
     assert.equal(query.locationId, location.location);
-    assert.deepEqual(query.filters, [{ field: "assignedTo", operator: "eq", value: subject }]);
-    return Response.json({ contacts: [contact, { ...contact, assignedTo: "otherid1" },
-      { ...contact, locationId: "otherlocation" }, { ...contact, deleted: true }] });
+    assert.equal(query.pageLimit,10);
+    if (location.key === "green" && (privateRead || profile.permissions.assignedDataOnly === false)) {
+      assert.ok(!Object.hasOwn(query,"filters"));
+    } else assert.deepEqual(query.filters, [{ field: "assignedTo", operator: "eq", value: subject }]);
+    // Simulate an over-permissive provider. The server must still enforce the boundaries itself.
+    return Response.json({ contacts: [contact,
+      { ...contact, id:"customer102", assignedTo:"otherid1" },
+      { ...contact, id:"customer103", assignedTo:null },
+      { ...contact, id:"customer104", locationId:api.businesses.find(b=>b !== location).location },
+      { ...contact, id:"customer105", deleted:true }, { ...contact, id:"customer106", locationId:null }] });
   }
   assert.equal(init.method || "GET", "GET");
   if (pathname === "/users/" + subject) return Response.json(profile);
@@ -175,7 +182,7 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   const decorated = api.withHighLevelControls(html, location, user.id, user.email,role,isOwner);
   assert.equal(decorated.split("Preview full quote").length, 2);
   assert.equal(decorated.split("GoHighLevel").length, 2);
-  profile = { email: crmEmail, id: subject, roles:{locationIds:[location.location]}, permissions:{contactsEnabled:true} };
+  profile = { email: crmEmail, id: subject, roles:{locationIds:[location.location]}, permissions:{contactsEnabled:true, assignedDataOnly:false} };
   grant = { userId: subject, scope: scopes, userType: "Location", access_token:"synthetic-token", expires_in:86400, locationId:location.location };
   saved = createPilot(location.key).example;
   const [row] = saved.rows, [option] = saved.options;
@@ -228,15 +235,15 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   const k = "__Secure-calc-hl-" + (isOwner ? "owner-" : "") + location.key;
   assert.ok(!cookies.get(k).value.includes("synthetic-token"));
   const health = calls.length;
-  await expect(post("search",{query:""}),200);
+  const green = location.key === "green";
+  assert.deepEqual(await (await expect(post("search",{query:""}),200)).json(),green ? {businessSearch:true} : []);
   assert.equal(calls.length,health);
   profile.roles.locationIds = []; await expect(post("search"),403); profile.roles.locationIds = [location.location];
   profile.permissions.contactsEnabled = false; await expect(post("search"),403); profile.permissions.contactsEnabled = true;
   member = false; await expect(post("search"),403); member = true;
   offline = true; await expect(post("search"),503); offline = false;
-  const results = await (await expect(post("search"),200)).json();
-  assert.equal(results.length,1);
-  assert.equal(results[0].id, contact.id);
+  const results = await (await expect(post("search",{businessSearch:true,locationId:"otherlocation"}),200)).json();
+  assert.deepEqual(results.map(c=>c.id),green ? ["customer101","customer102","customer103"] : ["customer101"]);
   const request = { contactId:contact.id, confirmedAddress:results[0].address, confirmedEmail:contact.email,
     confirmedPhone:contact.phone, optionId:option.id, name:option.name, optionName:"Option 1", template:"back",
     displayedTotal:"$1,895.00", displayedRebate:"$423.34",
@@ -244,7 +251,25 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   assert.equal((await (await expect(post("preview",request),200)).json()).total, 189500);
   await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);
   await expect(post("preview",{...request, confirmedAddress:"different"}),409);
-  contact.assignedTo = "other-user"; await expect(post("preview", request),403); contact.assignedTo = subject;
+  contact.locationId = api.businesses.find(b=>b !== location).location;
+  await expect(post("preview",request),403);
+  contact.locationId = location.location;
+  contact.deleted = true; await expect(post("preview",request),403); delete contact.deleted;
+  for (const assignment of ["other-user",null]) {
+    contact.assignedTo = assignment;
+    await expect(post("preview",request),green ? 200 : 403);
+  }
+  for (const restriction of [true,undefined,null,"false"]) {
+    profile.permissions.assignedDataOnly = restriction;
+    contact.assignedTo = subject;
+    const matches = await (await expect(post("search",{businessSearch:true,managed:true}),200)).json();
+    assert.deepEqual(matches.map(c=>c.id),[contact.id]);
+    await expect(post("preview",request),200);
+    contact.assignedTo = "other-user";
+    await expect(post("preview",{...request,businessSearch:true}),403);
+  }
+  profile.permissions.assignedDataOnly = false;
+  contact.assignedTo = subject;
   const otherKey = "__Secure-calc-hl-" + (isOwner ? "" : "owner-") + location.key;
   const otherSession = api.seal(key,"session",{uid:isOwner ? sales.id : owner.id, subject:isOwner ? salesSubject : ownerSubject,
     business:location.id,expires:Date.now()+60000,token:"synthetic-other"});
@@ -276,18 +301,22 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
     assert.equal(calls.length, baseline);
     const priorCookies = new Map(cookies);
     const check = await expect(post("search",{ query:"" }),200);
-    assert.deepEqual(await check.json(),{managed:true});
+    assert.deepEqual(await check.json(),{managed:true,businessSearch:true});
     assert.deepEqual(calls.slice(baseline),["/contacts/search"]);
     assert.deepEqual(await (await expect(post("search"),200)).json(),results);
     assert.equal((await (await expect(post("preview",request),200)).json()).total,189500);
     await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);
     contact.locationId = api.businesses[1].location; await expect(post("preview",request),403);
     contact.locationId = location.location;
-    contact.assignedTo = salesSubject; await expect(post("preview",request),403); contact.assignedTo = ownerSubject;
+    for (const assignment of [salesSubject,null]) {
+      contact.assignedTo = assignment;
+      assert.equal((await (await expect(post("preview",request),200)).json()).total,189500);
+    }
+    contact.assignedTo = ownerSubject;
     offline = true; await expect(post("search",{query:""}),503); offline = false;
     assert.deepEqual(priorCookies,cookies);
     assert.ok(!ownerHtml().includes(privateToken));
-    console.log("PASS Green owner only: no agency grant, assigned contacts, real probe, preview, no token/cookie exposure");
+    console.log("PASS Green owner only: no agency grant, business-wide contacts, real probe, preview, no token/cookie exposure");
   } else {
     await expect(post("search",{query:"",managed:true}),401);
     await expect(post("preview",request),401);

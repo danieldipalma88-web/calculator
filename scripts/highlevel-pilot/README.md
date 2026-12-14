@@ -62,8 +62,12 @@ An optional second binding uses HIGHLEVEL_OWNER_HASH (same digest format),
 HIGHLEVEL_OWNER_USER and HIGHLEVEL_OWNER_EMAIL (the CRM login). This requires
 the verified platform owner in their own admin session, never a preview.
 The two accounts have separate cookies. Each must use a single-location grant,
-the pinned CRM account and explicit HighLevel location access. Only assigned
-contacts can be searched. The selected contact ID is checked
+the pinned CRM account and explicit HighLevel location access. Green Energy
+searches include other users' and unassigned contacts only if the authenticated
+HighLevel profile explicitly returns permissions.assignedDataOnly = false.
+Missing or restricted permissions retain the assignment filter, as does Jimmy's.
+The businessSearch flag on open is a UI hint only. Search and preview each
+check current permissions, not a browser-supplied scope. The selected contact ID is checked
 again along with the saved quote, contact details and total before preview and
 download. Starting a quote from a contact uses the existing calculator controls.
 The connection has no CRM write or send operation. No existing quote is migrated.
@@ -72,8 +76,8 @@ Green Energy only: when HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN is configured in
 sensitive production settings, the pinned platform owner uses a dedicated
 Green Energy sub-account private integration with contacts.readonly instead of
 OAuth. The calculator checks access with a non-customer search on explicit open.
-Both contact reads still require the configured owner's assignment and exact
-location. No integration credential is sent to a browser or stored in a cookie.
+The owner may search and preview any active contact in that exact location,
+regardless of assignment. No integration credential is sent to a browser or stored in a cookie.
 Revoke in the Green Energy private integration settings to stop access, then
 remove the variable and redeploy to restore the previous OAuth-only behaviour.
 Salesperson and Jimmy's sessions never use this connection.

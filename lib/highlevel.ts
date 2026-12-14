@@ -4,10 +4,10 @@ export const calculatorOrigin = "https://calculator.rebateportal.com.au";
 export const callbackUrl = calculatorOrigin + "/api/quote-crm/callback";
 export const businesses = [
   { key: "green", id: "435d5752-6a8c-4b07-a162-5935f0a6d091", location: "ivjUraNt7a2ZNBD7YjD7",
-    name: "Green Energy Climate Control", title: "Green Energy Climate Control",
+    name: "Green Energy Climate Control", title: "Green Energy Climate Control", businessSearch: true,
     prefix: "GE", suffix: "", folder: "Invoice Info", pipeline: "Alyx Pipeline" },
   { key: "jimmy", id: "8bf8a4e5-1e65-4655-b311-4234afddddab", location: "eG4EsKEN0N9bGnUfWNLh",
-    name: "Jimmys Air Conditioning & Electrical", title: "Jimmy's Air Conditioning and Electrical",
+    name: "Jimmys Air Conditioning & Electrical", title: "Jimmy's Air Conditioning and Electrical", businessSearch: false,
     prefix: "JA", suffix: " - Jimmy's", folder: "Additional Info", pipeline: "New Lead Pipeline" },
 ] as const;
 export type Business = (typeof businesses)[number];
@@ -138,7 +138,8 @@ export async function highLevelClient(ticket: Ticket, business: Business, accoun
   if (profile.id !== ticket.subject || profile.email?.toLowerCase() !== account.crmEmail ||
       profile.permissions?.contactsEnabled !== true || profile.deleted === true ||
       !Array.isArray(profile.roles?.locationIds) || !profile.roles.locationIds.includes(business.location)) throw new AccessError();
-  return contactReader(headers, business, ticket.subject);
+  // The location grant alone does not prove that the user can see other staff's contacts.
+  return contactReader(headers, business, ticket.subject, profile.permissions.assignedDataOnly === false);
 }
 
 // A location credential belongs to the business, not a browser session. Only
@@ -148,12 +149,13 @@ export function greenOwnerReader(business: Business, account: PilotAccount) {
   const token = process.env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN;
   if (token === undefined) return null;
   if (!/^pit-[a-zA-Z0-9_-]{20,256}$/.test(token)) throw new AccessError();
-  return contactReader({ Authorization: "Bearer " + token }, business, account.subject);
+  return contactReader({ Authorization: "Bearer " + token }, business, account.subject, true);
 }
 
-function contactReader(headers: { Authorization: string }, business: Business, subject: string) {
+function contactReader(headers: { Authorization: string }, business: Business, subject: string, unrestricted: boolean) {
   type RecordData = Record<string, unknown>;
-  const allowed = (c: RecordData) => c && c.locationId === business.location && c.assignedTo === subject
+  const businessWide = business.businessSearch && unrestricted;
+  const allowed = (c: RecordData) => c && c.locationId === business.location && (businessWide || c.assignedTo === subject)
     && typeof c.id === "string" && identifier.test(c.id) && !c.deleted;
   const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
   const project = (c: RecordData) => {
@@ -171,7 +173,7 @@ function contactReader(headers: { Authorization: string }, business: Business, s
       const data = await request("/contacts/search", {
         method: "POST", headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ locationId: business.location, query, page: 1, pageLimit: 10,
-          filters: [{ field: "assignedTo", operator: "eq", value: subject }] })
+          filters: businessWide ? undefined : [{ field: "assignedTo", operator: "eq", value: subject }] })
       });
       if (!Array.isArray(data.contacts)) throw new Error("Invalid contacts");
       return (data.contacts as RecordData[]).filter(allowed).map(project).filter(c => c.name).slice(0, 10);

@@ -35,8 +35,9 @@ try {
     });
     pilot.decorate = html => withHighLevelControls(html,company,actorId,email,isOwner ? "admin" : "salesperson",isOwner);
     const qa = await startCalculatorQa({pilot});
-    const page = await browser.newPage({viewport: {width: company.key === "green" ? 1240 : 390, height:844},
-      isMobile:extended,hasTouch:extended,serviceWorkers:"block"});
+    const mobile = extended || isOwner;
+    const page = await browser.newPage({viewport: {width: mobile ? 390 : 1240, height:844},
+      isMobile:mobile,hasTouch:mobile,serviceWorkers:"block"});
     page.setDefaultTimeout(8000);
     const calls = [], failures = [];
     let authorised = false;
@@ -60,9 +61,9 @@ try {
           failures.push("Identity mismatch"); return route.abort();
         }
         if (action === "connect") return route.fulfill({json:{url:install.href}});
-        if (managed && action === "search" && body.query === "") return route.fulfill({json:{managed:true}});
         if (!authorised && !managed) return route.fulfill({status:401,json:{reconnect:true}});
-        if (action === "search") return route.fulfill({json:body.query ? searchContacts(pilot.business,body.query) : []});
+        if (action === "search" && body.query === "") return route.fulfill({json:extended ? [] : {managed,businessSearch:true}});
+        if (action === "search") return route.fulfill({json:searchContacts(pilot.business,body.query)});
         if (action === "disconnect") { authorised = false; return route.fulfill({json:{disconnected:true}}); }
         if (action === "preview") {
           const c = pilot.business.contacts[0];
@@ -92,11 +93,13 @@ try {
       authorised = true;
       await btn(dialog,"Continue").click();
       await dialog.locator("input").waitFor();
+      assert.equal(await dialog.locator("input").getAttribute("placeholder"),extended ? "Search assigned contacts" : "Search business contacts");
       await btn(dialog,"Close").click();
       await btn(page,"Preview full quote").click();
       const search = dialog.locator("input");
       await search.waitFor();
       assert.equal(await search.inputValue(),"");
+      assert.equal(await search.getAttribute("placeholder"),pilot.example.options[0].name);
       await search.fill(pilot.business.contacts[0].name);
       await dialog.locator(".contact").first().click();
       await btn(dialog,"Confirm contact").click();
@@ -116,6 +119,7 @@ try {
         const start = calls.length;
         await btn(page,"GoHighLevel").click();
         await dialog.locator("input").waitFor();
+        assert.equal(await search.getAttribute("placeholder"),"Search business contacts");
         assert.equal(await btn(dialog,"Disconnect HighLevel").count(),0);
         assert.equal(await signIn.count(),0);
         await btn(dialog,"Close").click();

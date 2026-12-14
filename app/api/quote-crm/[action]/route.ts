@@ -54,7 +54,7 @@ export async function POST(request: Request, context: Context) {
     if (dedicated && action === "search" && body.query === "") {
       // Verify the actual location and read permission on opening, not on calculator load.
       await dedicated.search("connection-check@rebateportal.invalid");
-      return json({ managed: true });
+      return json({ managed: true, businessSearch: business.businessSearch });
     }
     const jar = await cookies();
     const sessionKey = cookiePrefix + account.prefix + business.key;
@@ -76,7 +76,7 @@ export async function POST(request: Request, context: Context) {
       const ticket = unseal(config.key, "session", jar.get(sessionKey)?.value);
       if (!ticket || ticket.uid !== account.id || ticket.business !== business.id ||
           ticket.subject !== account.subject) return json({ reconnect: true }, 401);
-      if (action === "search" && body.query === "") return json([]);
+      if (action === "search" && body.query === "") return json(business.businessSearch ? { businessSearch: true } : []);
       client = await highLevelClient(ticket, business, account);
     }
     if (action === "search") return json(await client.search(String(body.query || "").trim()));
@@ -96,7 +96,7 @@ export async function POST(request: Request, context: Context) {
     return json(prepareDraft({ ...business, contacts: [contact] }, { rows, options }, body));
   } catch (error) {
     if (error instanceof DraftError) return json({ error: error.message }, 409);
-    if (error instanceof AccessError) return json({ error: "Check the connected user, business and contact assignment." }, 403);
+    if (error instanceof AccessError) return json({ error: "Check the connected user, business and contact permissions." }, 403);
     return json({ error: "HighLevel is unavailable. The calculator is still available." }, 503);
   }
 }
