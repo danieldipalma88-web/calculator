@@ -165,9 +165,10 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
     };
 
     let selected;
+    let managed = false;
     if (connected) {
       main.textContent = "Checking connection...";
-      try { await api("search", { query: "" }); }
+      try { managed = (await api("search", { query: "" }))?.managed === true; }
       catch (error) {
         if (error.message !== "Reconnect HighLevel to continue.") throw error;
         get("title").textContent = "Connect GoHighLevel";
@@ -203,8 +204,8 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
         <label for="search">Name, email or phone</label>
         <input id="search" type="search" maxlength="75" autocomplete="off" placeholder="${connected ? "Search assigned contacts" : "Search sample contacts"}">
         <div id="results" aria-live="polite"></div>
-        ${connected ? '<button id="disconnect">Disconnect HighLevel</button>' : ""}`;
-      if (connected) get("disconnect").onclick = async () => {
+        ${connected && !managed ? '<button id="disconnect">Disconnect HighLevel</button>' : ""}`;
+      if (connected && !managed) get("disconnect").onclick = async () => {
         try { await api("disconnect", {}); dialog.close(); }
         catch (error) { message(error.message); }
       };

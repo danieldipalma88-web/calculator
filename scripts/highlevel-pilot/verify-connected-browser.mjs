@@ -40,6 +40,7 @@ try {
     page.setDefaultTimeout(8000);
     const calls = [], failures = [];
     let authorised = false;
+    let managed = false;
     page.on("pageerror", e => failures.push(e.message));
     try {
       await page.context().route("**/*",async route => {
@@ -59,7 +60,8 @@ try {
           failures.push("Identity mismatch"); return route.abort();
         }
         if (action === "connect") return route.fulfill({json:{url:install.href}});
-        if (!authorised) return route.fulfill({status:401,json:{reconnect:true}});
+        if (managed && action === "search" && body.query === "") return route.fulfill({json:{managed:true}});
+        if (!authorised && !managed) return route.fulfill({status:401,json:{reconnect:true}});
         if (action === "search") return route.fulfill({json:body.query ? searchContacts(pilot.business,body.query) : []});
         if (action === "disconnect") { authorised = false; return route.fulfill({json:{disconnected:true}}); }
         if (action === "preview") {
@@ -109,6 +111,25 @@ try {
       await btn(dialog,"Disconnect HighLevel").click();
       await dialog.waitFor({state:"hidden"});
       assert.equal(authorised,false);
+      if (isOwner && company.key === "green") {
+        managed = true;
+        const start = calls.length;
+        await btn(page,"GoHighLevel").click();
+        await dialog.locator("input").waitFor();
+        assert.equal(await btn(dialog,"Disconnect HighLevel").count(),0);
+        assert.equal(await signIn.count(),0);
+        await btn(dialog,"Close").click();
+        await btn(page,"Preview full quote").click();
+        await search.fill(pilot.business.contacts[0].name);
+        await dialog.locator(".contact").first().click();
+        await btn(dialog,"Confirm contact").click();
+        await dialog.locator("select").selectOption("back");
+        await btn(dialog,"Review draft").click();
+        assert.equal(await dialog.locator(".amount strong").innerText(),"$1,895.00");
+        await btn(dialog,"Close").click();
+        assert.deepEqual(calls.slice(start).filter(c=>!c.startsWith("/")),["search","search","search","preview"]);
+        console.log("PASS Green owner direct read-only search and quote preview without OAuth");
+      }
       assert.deepEqual(failures,[]);
       assert.deepEqual(qa.snapshot(),before);
       console.log("PASS",company.key,"on-demand launcher, simulated sign-in, contact selection, preview, disconnect, no quote changes");

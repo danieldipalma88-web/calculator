@@ -138,9 +138,22 @@ export async function highLevelClient(ticket: Ticket, business: Business, accoun
   if (profile.id !== ticket.subject || profile.email?.toLowerCase() !== account.crmEmail ||
       profile.permissions?.contactsEnabled !== true || profile.deleted === true ||
       !Array.isArray(profile.roles?.locationIds) || !profile.roles.locationIds.includes(business.location)) throw new AccessError();
+  return contactReader(headers, business, ticket.subject);
+}
 
+// A location credential belongs to the business, not a browser session. Only
+// the authenticated, pinned platform owner can use it, never an OAuth grant.
+export function greenOwnerReader(business: Business, account: PilotAccount) {
+  if (business.key !== "green" || account.role !== "admin" || account.prefix !== "owner-") return null;
+  const token = process.env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN;
+  if (token === undefined) return null;
+  if (!/^pit-[a-zA-Z0-9_-]{20,256}$/.test(token)) throw new AccessError();
+  return contactReader({ Authorization: "Bearer " + token }, business, account.subject);
+}
+
+function contactReader(headers: { Authorization: string }, business: Business, subject: string) {
   type RecordData = Record<string, unknown>;
-  const allowed = (c: RecordData) => c && c.locationId === business.location && c.assignedTo === ticket.subject
+  const allowed = (c: RecordData) => c && c.locationId === business.location && c.assignedTo === subject
     && typeof c.id === "string" && identifier.test(c.id) && !c.deleted;
   const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
   const project = (c: RecordData) => {
@@ -158,7 +171,7 @@ export async function highLevelClient(ticket: Ticket, business: Business, accoun
       const data = await request("/contacts/search", {
         method: "POST", headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ locationId: business.location, query, page: 1, pageLimit: 10,
-          filters: [{ field: "assignedTo", operator: "eq", value: ticket.subject }] })
+          filters: [{ field: "assignedTo", operator: "eq", value: subject }] })
       });
       if (!Array.isArray(data.contacts)) throw new Error("Invalid contacts");
       return (data.contacts as RecordData[]).filter(allowed).map(project).filter(c => c.name).slice(0, 10);

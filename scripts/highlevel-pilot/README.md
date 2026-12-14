@@ -68,6 +68,16 @@ again along with the saved quote, contact details and total before preview and
 download. Starting a quote from a contact uses the existing calculator controls.
 The connection has no CRM write or send operation. No existing quote is migrated.
 
+Green Energy only: when HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN is configured in
+sensitive production settings, the pinned platform owner uses a dedicated
+Green Energy sub-account private integration with contacts.readonly instead of
+OAuth. The calculator checks access with a non-customer search on explicit open.
+Both contact reads still require the configured owner's assignment and exact
+location. No integration credential is sent to a browser or stored in a cookie.
+Revoke in the Green Energy private integration settings to stop access, then
+remove the variable and redeploy to restore the previous OAuth-only behaviour.
+Salesperson and Jimmy's sessions never use this connection.
+
 Before enabling customer delivery, verify the specific template version,
 deposit, acceptance terms, installation scope, selected contact and opportunity,
 actual rendered total and GST in a test account, automation behaviour and

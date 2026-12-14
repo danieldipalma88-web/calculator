@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { isOwnerEmail } from "../../../../lib/admin";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
-import { AccessError, businesses, calculatorOrigin, configuration, exchange, highLevelClient, pilotAccount, seal, unseal } from "../../../../lib/highlevel";
+import { AccessError, businesses, calculatorOrigin, configuration, exchange, greenOwnerReader, highLevelClient, pilotAccount, seal, unseal } from "../../../../lib/highlevel";
 import { DraftError, prepareDraft } from "../../../../lib/highlevel-draft.mjs";
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
@@ -49,6 +49,13 @@ export async function POST(request: Request, context: Context) {
     const body = JSON.parse(text);
     const { db, account, business } = await workspace(body.businessId);
     if (account.email !== body.account || body.viewing !== account.email) throw new AccessError();
+    const dedicated = greenOwnerReader(business, account);
+    if (dedicated && (action === "connect" || action === "disconnect")) return json({}, 409);
+    if (dedicated && action === "search" && body.query === "") {
+      // Verify the actual location and read permission on opening, not on calculator load.
+      await dedicated.search("connection-check@rebateportal.invalid");
+      return json({ managed: true });
+    }
     const jar = await cookies();
     const sessionKey = cookiePrefix + account.prefix + business.key;
     const stateKey = cookiePrefix + account.prefix + "state";
@@ -64,11 +71,14 @@ export async function POST(request: Request, context: Context) {
       config.install.searchParams.set("state", subject);
       return json({ url: config.install.href });
     }
-    const ticket = unseal(config.key, "session", jar.get(sessionKey)?.value);
-    if (!ticket || ticket.uid !== account.id || ticket.business !== business.id ||
-        ticket.subject !== account.subject) return json({ reconnect: true }, 401);
-    if (action === "search" && body.query === "") return json([]);
-    const client = await highLevelClient(ticket, business, account);
+    let client = dedicated;
+    if (!client) {
+      const ticket = unseal(config.key, "session", jar.get(sessionKey)?.value);
+      if (!ticket || ticket.uid !== account.id || ticket.business !== business.id ||
+          ticket.subject !== account.subject) return json({ reconnect: true }, 401);
+      if (action === "search" && body.query === "") return json([]);
+      client = await highLevelClient(ticket, business, account);
+    }
     if (action === "search") return json(await client.search(String(body.query || "").trim()));
     const contact = await client.contact(String(body.contactId || ""));
     if (!contact.address || !contact.email || contact.address !== body.confirmedAddress ||
@@ -109,6 +119,7 @@ export async function GET(request: Request, context: Context) {
   try {
     const { account, business } = await workspace(state.business);
     if (account.id !== state.uid || account.prefix !== prefix) return failure();
+    if (greenOwnerReader(business, account)) return failure();
     const ticket = await exchange(config, business, code, account);
     try { await highLevelClient(ticket, business, account); }
     catch (error) {

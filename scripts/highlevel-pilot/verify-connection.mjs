@@ -24,6 +24,7 @@ const salesSubject = "test-highlevel-user";
 const ownerSubject = "test-highlevel-owner";
 let user = sales, subject = salesSubject;
 const scopes = "contacts.readonly users.readonly";
+const privateToken = "pit-fictional-readonly-green-owner";
 let account, location, member, locked, profile, grant, contact, saved, offline;
 const calls = [], reads = [], cookies = new Map();
 let role = "salesperson";
@@ -79,7 +80,12 @@ const api = compile("lib/highlevel.ts", { "node:crypto": { ...await import("node
     assert.equal(init.body.get("client_secret"), env.HIGHLEVEL_CLIENT_SECRET);
     return Response.json(grant);
   }
-  assert.equal(init.headers.Authorization, "Bearer " + grant.access_token);
+  const privateRead = init.headers.Authorization === "Bearer " + privateToken;
+  if (privateRead) {
+    assert.equal(user, owner);
+    assert.equal(location.key, "green");
+    assert.ok(["/contacts/search", "/contacts/" + contact.id].includes(pathname));
+  } else assert.equal(init.headers.Authorization, "Bearer " + grant.access_token);
   if (pathname === "/contacts/search") {
     assert.equal(init.method, "POST");
     const query = JSON.parse(init.body);
@@ -119,7 +125,7 @@ const expect = async (result, status) => {
   const r = await result;
   assert.equal(r.status, status);
   assert.equal(r.headers.get("cache-control"), "private, no-store");
-  assert.doesNotMatch(await r.clone().text(), /synthetic-token|test-private|privateNotes|secret-cost/);
+  assert.doesNotMatch(await r.clone().text(), /synthetic-token|test-private|privateNotes|secret-cost|pit-fictional|Bearer /);
   return r;
 };
 location = api.businesses[0];
@@ -250,6 +256,44 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   await expect(post("disconnect"),200);
   assert.equal(cookies.get(otherKey).value,otherSession);
   cookies.delete(otherKey);
+  await expect(post("search"),401);
+  // The service credential must neither become a browser ticket nor authorise another actor/location.
+  const pending = isOwner && location.key === "green" ? await begin() : null;
+  env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN = privateToken;
+  const baseline = calls.length;
+  if (pending) {
+    await expect(finish(pending),403);
+    await expect(post("connect"),409);
+    await expect(post("disconnect"),409);
+    await expect(post("search",{ viewing:sales.email }),403);
+    await expect(post("search",{ businessId:"other" }),403);
+    await expect(post("search",{},"https://other.example"),403);
+    locked = true; await expect(post("search"),403); locked = false;
+    member = false; await expect(post("search"),403); member = true;
+    account = { ...owner, id:"unapproved" }; await expect(post("search"),403); account = owner;
+    env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN = "invalid"; await expect(post("search"),403);
+    env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN = privateToken;
+    assert.equal(calls.length, baseline);
+    const priorCookies = new Map(cookies);
+    const check = await expect(post("search",{ query:"" }),200);
+    assert.deepEqual(await check.json(),{managed:true});
+    assert.deepEqual(calls.slice(baseline),["/contacts/search"]);
+    assert.deepEqual(await (await expect(post("search"),200)).json(),results);
+    assert.equal((await (await expect(post("preview",request),200)).json()).total,189500);
+    await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);
+    contact.locationId = api.businesses[1].location; await expect(post("preview",request),403);
+    contact.locationId = location.location;
+    contact.assignedTo = salesSubject; await expect(post("preview",request),403); contact.assignedTo = ownerSubject;
+    offline = true; await expect(post("search",{query:""}),503); offline = false;
+    assert.deepEqual(priorCookies,cookies);
+    assert.ok(!ownerHtml().includes(privateToken));
+    console.log("PASS Green owner only: no agency grant, assigned contacts, real probe, preview, no token/cookie exposure");
+  } else {
+    await expect(post("search",{query:"",managed:true}),401);
+    await expect(post("preview",request),401);
+    assert.equal(calls.length,baseline);
+  }
+  delete env.HIGHLEVEL_GREEN_OWNER_CONTACTS_TOKEN;
   await expect(post("search"),401);
   assert.deepEqual(saved,before);
   assert.equal(cookies.get("sb-calculator-auth-token").value, "untouched");
