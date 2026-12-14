@@ -6816,7 +6816,8 @@ async function fetchGemsModelMetadata(localBrand,localModel,signal){
                 !estimateIds.includes(row.registration)||normalizeLookup(row.meta?.brand)!==normalizeLookup(payload.brand)||
                 normalizeLookup(row.meta?.model)!==normalizeLookup(payload.model)||!isUsableModelMeta(row.meta))) throw invalid();
           }else if(payload.registrationEstimate) throw invalid();
-          return {meta:payload.meta,brand:payload.brand,model:payload.model,source:'GEMS registry + NSW formula',expiresAt:payload.expiresAt,
+          return {meta:payload.meta,brand:payload.brand,model:payload.model,
+            source:payload.outageFallback==='nsw-estimator'?'NSW estimator metadata + NSW formula':'GEMS registry + NSW formula',expiresAt:payload.expiresAt,
             registrationEstimate:payload.registrationEstimate};
         })()]);
         if(controller.signal.aborted) throw unavailable();

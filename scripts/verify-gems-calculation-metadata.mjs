@@ -472,3 +472,96 @@ try {
 } finally { globalThis.fetch = originalFetch; }
 
 console.log("Exact GEMS metadata: real GET envelope, aliases and components, registered outdoor, complete ratings, conflicts, expiry, single-flight, recovery, cap, provider failures and fetch/body deadlines passed.");
+
+// Use the existing scheduled verifier so the broad fallback is exercised on every run.
+{
+  let clock = Date.parse("2026-12-14T00:00:00Z");
+  const provider = () => create({ now: () => clock });
+  const pair = "HONRPX25/HINRPX25M";
+  const product = { ...JSON.parse(await readFile(new URL("../lib/gems-aac8714.json", import.meta.url))).record,
+    Brand: "Rinnai", Model_No: pair, "Registration Number": "QA-ONLY" };
+  const exact = "HONRPX25-HINRPX25M";
+  const official = { ...product, brand: "Rinnai", model: exact, "Installation Type": "Single Split System",
+    "Product Type": "Non Ducted", "Product Class Number": "8", "Cooling Capacity": "2.5",
+    "Heating Capacity": "3.2", "Input Power": "0.53" };
+  let feeds = [403, 403], list = [exact], row = official, lists = 0, posts = 0;
+  const missing = promise => assert.rejects(promise, { code: "GEMS_UNAVAILABLE" });
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(url);
+    if (u.hostname === "data.gov.au") {
+      const status = feeds[GEMS_AIRCON_RESOURCE_IDS.findIndex(id => u.searchParams.get("sql").includes(id))];
+      return Array.isArray(status) ? Response.json({ success: true, result: { records: status } })
+        : new Response(null, { status });
+    }
+    assert.equal(u.origin, "https://estimator-sfg-rac-prd.energy.nsw.gov.au");
+    assert.equal(init.redirect, "error");
+    if (init.method === "POST") {
+      posts++;
+      assert.equal(u.pathname, "/commercial_hvac/metadata");
+      assert.deepEqual(JSON.parse(init.body), { brand: "RINNAI", model: exact });
+      return Response.json(row);
+    }
+    lists++;
+    assert.equal(u.pathname, "/commercial_hvac/brands/RINNAI/models");
+    return Response.json(list);
+  };
+  try {
+    const lookup = provider();
+    const recovered = await Promise.all(Array.from({ length: 12 }, () => lookup("Rinnai", pair)));
+    for (const result of recovered) {
+      assert.equal(result.outageFallback, "nsw-estimator");
+      assert.equal(result.meta.model, pair);
+      assert.equal(result.expiresAt, clock + 300000);
+    }
+    await lookup("Rinnai", pair);
+    assert.deepEqual([lists, posts], [1, 1]);
+    clock += 300000;
+    feeds = [503, 503];
+    await lookup("Rinnai", pair);
+    assert.deepEqual([lists, posts], [1, 2]);
+    for (const model of ["HONRPX25", pair + "A", "HINRPX25M"]) await missing(lookup("Rinnai", model));
+    await missing(lookup("TCL", "TAC-10CHSD/VEIH", {registrationEstimate:true}));
+    await missing(lookup("Mitsubishi Heavy Industries", "FDCA140VNX-W / FDUA140VH"));
+    for (const [code, power] of [["FDCA71VNX-W/FDU71VH",1.77],["FDC100VNP-W/FDU100VH",3.08],
+      ["FDCA125VSX-W/FDUA125VH",3.83],["FDCA125VSX-W/FDU125VH",3.49]]) {
+      const result = await lookup("Mitsubishi Heavy Industries", code);
+      assert.equal(result.meta["Input Power"], power);
+      assert.equal(result.snapshotAt, "2026-11-26T00:00:00.000Z");
+    }
+    for (feeds of [[403,503], [503,[]], [[],403], [500,500]]) await missing(provider()("Rinnai", pair));
+    assert.deepEqual([lists, posts], [1, 2]);
+    feeds = [502,504];
+    for (list of [[exact+"A"],["HONRPX25"],[exact, "HONRPX25 - HINRPX25M"],[]]) await missing(provider()("Rinnai",pair));
+    assert.equal(posts, 2);
+    list = [exact];
+    for (const invalid of [{model:exact+"A"},{brand:"Other"},{ExpDate:"2026-12-13"},{ExpDate:null},
+      {"Input Power":0},{"Rated ACOP":null},{"Product Type":"Ducted"},{"Installation Type":"Multi Split System"},
+      {"Product Class Number":"10","Product Class":"Class 10"},{"Outdoor unit only":"Yes"},{SubmitStatus:"Rejected"}]) {
+      row = { ...official, ...invalid };
+      await missing(provider()("Rinnai",pair));
+    }
+    row = official;
+    const expected = [lists,posts];
+    clock += 6000;
+    feeds = [[], [product]];
+    const normal = await lookup("Rinnai",pair);
+    assert.equal(normal.outageFallback,undefined);
+    for (const [key,value] of Object.entries(recovered[0].meta)) assert.equal(normal.meta[key],value,key);
+    clock += 3600001;
+    feeds = [503,503];
+    const prior = await lookup("Rinnai", pair);
+    assert.equal(prior.outageFallback, "saved-verified-registrations");
+    assert.deepEqual(prior.meta,normal.meta);
+    clock += 6000;
+    feeds = [[],[]];
+    await assert.rejects(lookup("Rinnai",pair),{code:"GEMS_MODEL_NOT_FOUND"});
+    clock += 6000;
+    feeds = [503,503];
+    await assert.rejects(lookup("Rinnai",pair),{code:"GEMS_MODEL_NOT_FOUND"});
+    clock += 30*86400000;
+    await missing(lookup("Rinnai",pair));
+    await missing(provider()("Mitsubishi Heavy Industries","FDCA71VNX-W/FDU71VH"));
+    assert.deepEqual([lists,posts],expected,"Never bypass newer registry evidence or expiry");
+  } finally { globalThis.fetch = originalFetch; }
+  console.log("Catalogue outage recovery: exact, bounded, same ratings, coalesced, expires, withdrawal veto, primary recovery.");
+}

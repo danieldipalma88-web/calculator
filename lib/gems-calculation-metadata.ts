@@ -1,6 +1,7 @@
 import catalogue from "./public-rebate-catalogue.generated.json";
 import fujitsu from "./gems-aac8714.json";
 import rinnai from "./gems-rinnai-registrations.json";
+import mhiRecords from "../scripts/fixtures/mhi-ducted-gems-20261126.json";
 import { BothGemsFeedsOffline, conservativeRegistrationIds, fetchGemsDatastoreRecords, GEMS_AIRCON_RESOURCE_IDS, GEMS_VERIFIED_INVENTORY_SOURCE, isGemsMultiSplitOutdoorRecord, type GemsSearchRecord } from "./gems-model-search";
 
 export const GEMS_INVENTORY_REVALIDATE_SECONDS = 300;
@@ -9,7 +10,8 @@ export const GEMS_INVENTORY_CACHE_KEYS = ["gems-calculation-inventory-v5", catal
 export const GEMS_INVENTORY_MAX_AGE_MS = 60 * 60 * 1000;
 // Match the existing saved-GEMS bridge's 30-day freshness limit. Successful
 // shared inventories renew the evidence; outage reads never renew its age.
-export const GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+export const GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS = SNAPSHOT_MAX_AGE_MS;
 const DEADLINE_MS = 8000;
 const FAILURE_COOLDOWN_MS = 5000;
 const MAX_IN_FLIGHT = 8;
@@ -44,7 +46,7 @@ const fail = (code: keyof typeof errors): never => { throw new GemsCalculationMe
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const compact = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const brandSyntax = /^[A-Z0-9][A-Z0-9 .&'()+_-]*$/i;
-const modelSyntax = /^[A-Z0-9][A-Z0-9 ._+()\/|&,-]*$/i;
+const modelSyntax = /^[A-Z0-9][A-Z0-9 ._+()\/\\|&,-]*$/i;
 const brandGroups = [
   ["Fujitsu General", "Fujitsu"], ["Actron Air", "Actron"], ["Samsung", "Samsung Electronics"],
   ["Mitsubishi Heavy Industries", "Mitsubishi HI"], ["Emerald", "Emerald Energy"], ["Smart User", "Smartuser"],
@@ -85,6 +87,10 @@ for (const product of catalogue.products) {
   const names = [...new Set([product.model, ...product.modelAliases])];
   const pairs = names.map(pairParts).filter((parts): parts is string[] => !!parts);
   const pairKeys = pairs.map(pairKey);
+  // Panasonic's CS/CU package shorthand has an explicit full pair in the catalogue.
+  if (brand === "panasonic" && product.model.startsWith("CS/CU-") && new Set(pairKeys).size === 1) {
+    addKeys(knownPairFormats, formattedPairKey(brand, product.model), pairKeys);
+  }
   const components = new Set(pairs.flatMap(parts => parts.map(compact)));
   for (const component of components) catalogueComponents.add(`${brand}:${component}`);
   // A documented package can identify the pair in either direction, but a component cannot.
@@ -362,10 +368,8 @@ async function withinDeadline<T>(ms: number, work: (signal: AbortSignal) => Prom
 const readGemsInventory: FetchInventory = (brands, signal) => fetchGemsDatastoreRecords({
   limit: 10_000, revalidateSeconds: 0, verifiedInventory: {
     brands, signal,
-    // Fujitsu needs NSW corroboration; Rinnai's local validation needs only a
-    // small margin before the inventory deadline and browser's ten-second cap.
-    ...(brands.includes("fujitsu general") ? { headerDeadlineMs: 5800 }
-      : brands.includes("rinnai") ? { headerDeadlineMs: DEADLINE_MS - 100 } : {}),
+    // Leave room for the independent NSW lookup within the browser's 10s deadline.
+    headerDeadlineMs: 5800,
   },
 });
 
@@ -390,16 +394,115 @@ async function corroborateFujitsu(expected: Meta, signal: AbortSignal) {
       (field === "Rated ACOP" && matchesRoundedLegacy(data[field], expected[field]))))) return fail("GEMS_UNAVAILABLE");
 }
 
+// During a confirmed outage, use only full catalogue codes listed by NSW.
+// NSW replaces "/" with "-" in model pairs. Preserve every other character,
+// including revision suffixes, and never search using just one component.
+const nswCode = (s: string) => s.toUpperCase().replace(/\s/g, "").replace(/[\/\\]/g, "-");
+const nswEndpoint = "https://estimator-sfg-rac-prd.energy.nsw.gov.au/commercial_hvac";
+const nswBrands = (brand: string) => {
+  if (brand === "fujitsu general") return ["FUJITSU GENERAL", "FUJITSU"];
+  if (brand === "samsung") return ["SAMSUNG", "SAMSUNG ELECTRONICS"];
+  if (brand === "actron air") return ["ACTRON AIR"];
+  if (brand === "emerald") return ["EMERALD", "EMERALD ENERGY"];
+  return [brand.toUpperCase()];
+};
+const unavailable = () => fail("GEMS_UNAVAILABLE");
+
+// No user-provided URL, arbitrary search term, or account data goes to NSW.
+function createNswRecovery(now: () => number) {
+  const products = new Map<string, (typeof catalogue.products)[number]>();
+  for (const product of catalogue.products) {
+    const brand = brandKey(product.brand);
+    if (conservativeRegistrationIds(product.brand, product.model) ||
+        (brand === "mitsubishi heavy industries" && product.systemType === "ducted")) continue;
+    products.set(formattedPairKey(brand, product.model), product);
+  }
+  const names = new Map<string, { at: number; values: string[] }>();
+  const list = boundedSingleFlight(async brand => {
+    const cached = names.get(brand);
+    if (cached && now() >= cached.at && now() - cached.at < 3_600_000) return cached.values;
+    const values = await withinDeadline(1800, async signal => {
+      const response = await fetch(nswEndpoint + "/brands/" + encodeURIComponent(brand) + "/models", {
+        cache: "no-store", redirect: "error", signal,
+      });
+      if (!response.ok) return unavailable();
+      const data: unknown = await response.json();
+      if (!Array.isArray(data) || !data.length || data.length >= 10000 ||
+          data.some(value => typeof value !== "string" || !value.trim())) return unavailable();
+      return data as string[];
+    });
+    names.set(brand, { at: now(), values });
+    return values;
+  }, now);
+  type Result = { schemaVersion: 1; meta: Meta; brand: string; model: string; source: string;
+    verifiedAt: number; expiresAt: number; outageFallback: "nsw-estimator" };
+  const cache = new Map<string, Result>();
+  const read = boundedSingleFlight(async key => {
+    const product = products.get(key);
+    if (!product) return unavailable();
+    const prior = cache.get(key);
+    if (prior && now() >= prior.verifiedAt && prior.expiresAt > now()) return prior;
+    const result = await withinDeadline(3400, async signal => {
+      const brand = brandKey(product.brand);
+      const matches = new Set([product.model, ...product.modelAliases].filter(name =>
+        !catalogueComponents.has(brand + ":" + compact(name))).map(nswCode));
+      const entries = await Promise.all(nswBrands(brandKey(product.brand)).map(async brand =>
+        (await list(brand)).filter(model => matches.has(nswCode(model))).map(model => ({ brand, model }))));
+      const exact = entries.flat();
+      if (exact.length !== 1) return unavailable();
+      const target = exact[0];
+      const response = await fetch(nswEndpoint + "/metadata", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(target), signal, cache: "no-store", redirect: "error",
+      });
+      if (!response.ok) return unavailable();
+      const row = await response.json();
+      const verifiedAt = now();
+      const expiry = registrationExpiry(row?.ExpDate);
+      const type = product.systemType === "ducted" ? "Ducted" : "Non Ducted";
+      const classes = product.systemType === "ducted" ? ["10", "11"] : ["8", "9"];
+      if (!expiry || expiry <= verifiedAt || text(row.brand).toUpperCase() !== target.brand || row.model !== target.model ||
+          row["Product Type"] !== type || row["Installation Type"] !== "Single Split System" ||
+          !classes.includes(row["Product Class Number"]) ||
+          row["Product Class"] !== "Class " + row["Product Class Number"] ||
+          (row["Outdoor unit only"] != null && row["Outdoor unit only"] !== "No") ||
+          (row.SubmitStatus != null && row.SubmitStatus !== "Approved") ||
+          (row["Availability Status"] != null && row["Availability Status"] !== "Available") ||
+          !requiredRatingKeys.every(field => numeric(row[field]) &&
+            (positiveRatingKeys.has(field) ? Number(row[field]) > 0 : Number(row[field]) >= 0))) return unavailable();
+      const meta: Meta = {
+        brand: product.brand, model: product.model, "Product Type": type,
+        "Product Class": row["Product Class"], Configuration2: row["Installation Type"],
+      };
+      for (const field of requiredRatingKeys) meta[field] = row[field];
+      return { schemaVersion: 1 as const, brand: product.brand, model: product.model, meta,
+        source: "NSW estimator metadata + NSW formula", outageFallback: "nsw-estimator" as const,
+        verifiedAt, expiresAt: Math.min(expiry, verifiedAt + GEMS_INVENTORY_REVALIDATE_SECONDS * 1000) };
+    });
+    cache.set(key, result);
+    return result;
+  }, now);
+  return (brand: string, model: string) => {
+    const key = formattedPairKey(brand, model);
+    return products.has(key) ? read(key) : unavailable();
+  };
+}
+
 export function createGemsCalculationMetadata({
   fetchInventory = readGemsInventory, now = Date.now, wrapInventory = load => load, deadlineMs = DEADLINE_MS,
 }: { fetchInventory?: FetchInventory; now?: () => number; wrapInventory?: (load: ReadInventory) => ReadInventory; deadlineMs?: number } = {}) {
   const recent = new Map<string, Inventory>();
   const recoveryBridges = new WeakSet<Inventory>();
-  let lastFujitsu: Inventory | undefined;
-  let lastRinnai: Inventory | undefined;
+  const lookupNsw = createNswRecovery(now);
+  // Retain at most one verified inventory per catalogue brand. Empty or adverse
+  // results are evidence too: an outage must not resurrect a withdrawn model.
+  const lastInventory = new Map<string, Inventory>();
+  const catalogueBrands = new Set(catalogue.products.map(product => brandKey(product.brand)));
   function rememberReviewedInventory(inventory: Inventory) {
-    if (inventory.brand === fujitsuKey && (!lastFujitsu || inventory.verifiedAt >= lastFujitsu.verifiedAt)) lastFujitsu = inventory;
-    if (inventory.brand === "rinnai" && (!lastRinnai || inventory.verifiedAt >= lastRinnai.verifiedAt)) lastRinnai = inventory;
+    const prior = lastInventory.get(inventory.brand);
+    if (catalogueBrands.has(inventory.brand) && (!prior || inventory.verifiedAt >= prior.verifiedAt)) {
+      lastInventory.set(inventory.brand, inventory);
+    }
   }
   // Keep corroboration out of the shared inventory cache. It never replaces
   // a successful registry response or prolongs the age of an expired inventory.
@@ -465,24 +568,29 @@ export function createGemsCalculationMetadata({
     try {
       inventory = await read(key);
     } catch (error) {
-      if (error instanceof GemsCalculationMetadataError && error.feedsOffline && key === "rinnai" && registrationIds && options.registrationEstimate) {
+      if (!(error instanceof GemsCalculationMetadataError && error.feedsOffline)) throw error;
+      const prior = lastInventory.get(key);
+      const reviewedRinnai = key === "rinnai" && registrationIds && options.registrationEstimate;
+      const reviewedFujitsu = key === fujitsuKey && identity === fujitsuPair;
+      const reviewedMhi = reviewedPairForIdentity(key, identity);
+      if (reviewedRinnai || reviewedMhi || (prior && !reviewedFujitsu)) {
         // Never replace newer registry evidence with the bundled snapshot, even
         // when that evidence is absence, withdrawal, incomplete data or conflict.
-        const capturedAt = Date.parse(rinnai.capturedAt);
-        inventory = lastRinnai && lastRinnai.verifiedAt >= capturedAt ? lastRinnai : {
+        const capturedAt = Date.parse(reviewedMhi ? "2026-11-26T00:00:00Z" : rinnai.capturedAt);
+        inventory = prior && (!reviewedRinnai || prior.verifiedAt >= capturedAt) ? prior : {
           brand: key, verifiedAt: capturedAt,
-          candidates: inventoryCandidates(rinnai.records.map(({ resource, record }) => ({
+          candidates: inventoryCandidates((reviewedMhi ? mhiRecords : rinnai.records).map(({ resource, record }) => ({
             ...record, [GEMS_VERIFIED_INVENTORY_SOURCE]: resource as GemsSearchRecord[typeof GEMS_VERIFIED_INVENTORY_SOURCE],
           })), key, now()),
         };
         const age = now() - inventory.verifiedAt;
-        if (!Number.isFinite(age) || age < 0 || age >= GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS) return fail("GEMS_UNAVAILABLE");
+        if (!Number.isFinite(age) || age < 0 || age >= SNAPSHOT_MAX_AGE_MS) return fail("GEMS_UNAVAILABLE");
         if (inventory.candidates.some(row => identities.has(row.identity) && (row.state === "rejected"
           || (row.registryExpiresAt !== null && row.registryExpiresAt <= now())))) return fail("GEMS_MODEL_REJECTED");
         savedRegistrations = true;
-      } else {
-        if (!(error instanceof GemsCalculationMetadataError && error.feedsOffline) ||
-            key !== fujitsuKey || identity !== fujitsuPair || options.registrationEstimate ||
+      } else if (reviewedFujitsu) {
+        const lastFujitsu = prior;
+        if (options.registrationEstimate ||
             !["AOTG09KMTC/ASTG09KMTC", "ASTG09KMTC/AOTG09KMTC"].includes(model.toUpperCase().replace(/\s/g, ""))) throw error;
         const { candidate, verifiedAt } = await confirm(key);
         if (lastFujitsu) {
@@ -505,12 +613,16 @@ export function createGemsCalculationMetadata({
         return { schemaVersion: 1 as const, meta: candidate.meta, brand: candidate.meta.brand, model: candidate.meta.model,
           source: SOURCE, verifiedAt, expiresAt, corroboratedBy: "NSW estimator", registration: candidate.registration,
           snapshotAt: fujitsu.capturedAt };
+      } else {
+        if (options.registrationEstimate || registrationIds) throw error;
+        return lookupNsw(key, model);
       }
     }
     const current = now();
-    const maxAgeExpiry = inventory.verifiedAt + (savedRegistrations ? GEMS_RINNAI_SNAPSHOT_MAX_AGE_MS : GEMS_INVENTORY_MAX_AGE_MS);
+    const maxAgeExpiry = inventory.verifiedAt + (savedRegistrations ? SNAPSHOT_MAX_AGE_MS : GEMS_INVENTORY_MAX_AGE_MS);
     if (current >= maxAgeExpiry) return fail("GEMS_UNAVAILABLE");
     const matches = inventory.candidates.filter(row => identities.has(row.identity));
+    if (savedRegistrations && matches.some(row => !row.registryExpiresAt || !row.registration)) return fail("GEMS_MODEL_INCOMPLETE");
     if (registrationIds && matches.some(row => row.state !== "rejected" && (row.registryExpiresAt === null || current < row.registryExpiresAt)
       && (!row.registration || !registrationIds.includes(row.registration)))) return fail("GEMS_MODEL_CONFLICT");
     // Estimate over every reviewed registration, not a resolution of their disagreement.
