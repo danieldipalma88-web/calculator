@@ -200,7 +200,7 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   await expect(post("connect", {viewing:isOwner ? sales.email : owner.email}),403);
   const otherState = await begin();
   account = { ...user, id:"different-id" };
-  for (const action of ["connect", "disconnect", "search", "preview"]) await expect(post(action),403);
+  for (const action of ["connect", "disconnect", "search", "contact", "preview"]) await expect(post(action),403);
   await expect(finish(otherState),403);
   account = user;
   await expect(post("connect", {}, "https://another.example"),403);
@@ -244,6 +244,20 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   offline = true; await expect(post("search"),503); offline = false;
   const results = await (await expect(post("search",{businessSearch:true,locationId:"otherlocation"}),200)).json();
   assert.deepEqual(results.map(c=>c.id),green ? ["customer101","customer102","customer103"] : ["customer101"]);
+  assert.equal(results[0].address,"4 Example Road, Liverpool NSW 2170");
+  const fullContact = contact;
+  contact = { ...fullContact, address:fullContact.address1, address1:undefined, country:undefined };
+  assert.equal((await (await expect(post("search"),200)).json())[0].address,results[0].address);
+  contact = { ...contact, city:"", state:"", postalCode:"", address:"4 Example Road, Liverpool NSW 2170" };
+  const detail = async () => (await expect(post("contact",{contactId:contact.id}),200)).json();
+  assert.equal((await detail()).postcode,"2170");
+  contact.address = "";
+  assert.equal((await detail()).address,"");
+  contact.postalCode = "2170";
+  assert.equal((await detail()).postcode,"2170");
+  contact.state = "QLD";
+  assert.equal((await detail()).postcode,"");
+  contact = fullContact;
   const request = { contactId:contact.id, confirmedAddress:results[0].address, confirmedEmail:contact.email,
     confirmedPhone:contact.phone, optionId:option.id, name:option.name, optionName:"Option 1", template:"back",
     displayedTotal:"$1,895.00", displayedRebate:"$423.34",
@@ -251,7 +265,14 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
   assert.equal((await (await expect(post("preview",request),200)).json()).total, 189500);
   await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);
   await expect(post("preview",{...request, confirmedAddress:"different"}),409);
+  const postcodeOnly = { ...request, confirmedAddress:"", confirmedPostcode:"", site:{address:"",postcode:"2170"} };
+  contact = { ...fullContact, address1:"", city:"", postalCode:"" };
+  assert.equal((await (await expect(post("preview",postcodeOnly),200)).json()).contact.postcode,"2170");
+  await expect(post("preview",{...postcodeOnly,site:{address:"",postcode:"2000"}}),409);
+  contact = fullContact;
+  await expect(post("preview",postcodeOnly),409);
   contact.locationId = api.businesses.find(b=>b !== location).location;
+  await expect(post("contact",{contactId:contact.id}),403);
   await expect(post("preview",request),403);
   contact.locationId = location.location;
   contact.deleted = true; await expect(post("preview",request),403); delete contact.deleted;
@@ -266,6 +287,7 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
     assert.deepEqual(matches.map(c=>c.id),[contact.id]);
     await expect(post("preview",request),200);
     contact.assignedTo = "other-user";
+    await expect(post("contact",{contactId:contact.id}),403);
     await expect(post("preview",{...request,businessSearch:true}),403);
   }
   profile.permissions.assignedDataOnly = false;
@@ -303,6 +325,7 @@ for (const isOwner of [false,true]) for (location of api.businesses) {
     const check = await expect(post("search",{ query:"" }),200);
     assert.deepEqual(await check.json(),{managed:true,businessSearch:true});
     assert.deepEqual(calls.slice(baseline),["/contacts/search"]);
+    assert.equal((await detail()).id,contact.id);
     assert.deepEqual(await (await expect(post("search"),200)).json(),results);
     assert.equal((await (await expect(post("preview",request),200)).json()).total,189500);
     await expect(post("preview",{...request, displayedTotal:"$1,895.01"}),409);

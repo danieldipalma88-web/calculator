@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { applyQuoteArrange } from '../lib/quote-arrange.ts';
+import { readQuoteProfile } from '../lib/read-quote-profile.ts';
 import { applyQuoteLibraryCopy, applyQuoteLibraryEdit, quoteLibraryResponseRow, quoteLibraryVisibleRow } from '../lib/quote-library-edit.ts';
 import { QUOTE_ARRANGEMENT_KEY, QUOTE_DEF_KEYS, QUOTE_ROW_KEYS, applyStoredQuoteAdminUnlocks, quoteFamilyId, quoteFamilySnapshotViolation, quoteFamilySnapshotConflict, quoteFamilyUnlockRequested } from '../lib/quote-family.ts';
 import { mergeCalculatorData } from '../lib/quote-sync.ts';
@@ -535,7 +536,7 @@ function readEndpoint({ role = 'user', targetRole = 'user', locked = false, appr
       return { data: table === 'user_calculator_data' ? { data: clone(initialData) } : table === 'business_calculator_data' ? { data: clone(privateBusiness) } : null, error: null };
     } }; return query;
   } };
-  const sandbox = { URL, Request, Response, Headers, Buffer, TextDecoder, canManageUsers, isOwnerEmail, canSeeCommissionDetails, canSeeProfitDetails, visibleCalculatorData, applyStoredQuoteAdminUnlocks,
+  const sandbox = { URL, Request, Response, Headers, Buffer, TextDecoder, readQuoteProfile, canManageUsers, isOwnerEmail, canSeeCommissionDetails, canSeeProfitDetails, visibleCalculatorData, applyStoredQuoteAdminUnlocks,
     validatedBusinessConfigurationData, withoutBusinessConfiguration,
     CERTIFICATE_VALUES_STORAGE_KEYS, PLATFORM_CERTIFICATE_VALUES_ID, overlayPlatformCertificateValues, platformCertificateValuesFromRow,
     DCCEEW_CONTRACT_RATE: 30, DCCEEW_ELIGIBLE_POSTCODES: [], DCCEEW_ELIGIBLE_PRODUCT_KEYS: [],

@@ -89,6 +89,29 @@ for (const edit of [
   x => x.example.rows.push(structuredClone(x.row))
 ]) rejects(edit);
 
+const partial = make();
+partial.business = structuredClone(partial.business);
+const customer = partial.business.contacts[0];
+Object.assign(customer,{address:"",postcode:"",email:""});
+partial.option.highLevelSite = { businessId:partial.business.id, contactId:customer.id, address:"", postcode:"2170" };
+partial.request.site = {address:"",postcode:"2170"};
+assert.equal(run(partial).contact.address,"");
+assert.equal(run(partial).contact.postcode,"2170");
+partial.request.site.address = "Unit 2, 4 Example Road, Liverpool";
+assert.equal(run(partial).contact.address,"Unit 2, 4 Example Road, Liverpool 2170");
+assert.equal(run(partial).total,189500);
+assert.equal(customer.address,"");
+for (const address of ["4 Road NSW 2100","<script>bad</script>","x".repeat(241)]) {
+  partial.request.site.address = address;
+  assert.throws(()=>run(partial), DraftError);
+}
+partial.request.site.address = "";
+partial.option.highLevelSite.contactId = "different-id";
+assert.throws(()=>run(partial), DraftError);
+rejects(x=>x.request.site={postcode:"123",address:""});
+rejects(x=>x.request.site={postcode:"2148",address:""});
+rejects(x=>{x.request.site={postcode:"2170",address:""};x.row.state.address="Different location";});
+rejects(x=>{x.request.site={postcode:"2170",address:""};x.option.highLevelSite={businessId:jimmy.id,contactId:x.request.contactId};});
 const bundle = make();
 bundle.example.rows.push({ ...bundle.row, id: "other", optionId: "other-option", finalInc: 9200 });
 assert.equal(run(bundle).total, 189500);

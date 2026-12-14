@@ -45,6 +45,10 @@ main { padding: 20px 22px; overflow: auto; overscroll-behavior: contain; overflo
 .actions { border-top: 1px solid #dce4eb; justify-content: flex-end; }
 #message { color: #962d0c; background: #fff4e8; padding: 10px 22px; }
 #results { padding: 6px 0; }
+#location { margin: 6px 0 16px; }
+#location label span { font-weight: 400; }
+#sitePostcode { max-width: 130px; }
+#location input[readonly] { background: #f2f6fa; }
 .contact, .person { display: grid; background: white; text-align: left; margin-top: 8px; padding: 12px; border-radius: 7px; width: 100%; border: 1px solid #dce4eb; }
 .contact span, .person span, .who span, .ref span { font-size: 13px; font-weight: 400; color: #455c72; }
 .contact[aria-pressed=true], .person { background: #eefaf6; border-color: #80cbb7; }

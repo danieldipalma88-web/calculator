@@ -24,6 +24,7 @@ const btn = (p, name) => p.getByRole("button", {name,exact:true});
 try {
   for (const isOwner of [false,true]) for (const company of businesses) {
     const pilot = createPilot(company.key);
+    pilot.business = structuredClone(pilot.business);
     const extended = company.key === "jimmy";
     if (extended) Object.assign(pilot.example.rows[0].state, {
       installAddons:["addonCondensatePump"], installAddonQuantities:{addonExtraPipeRun:2}
@@ -42,6 +43,7 @@ try {
     const calls = [], failures = [];
     let authorised = false;
     let managed = false;
+    let pendingDetail;
     page.on("pageerror", e => failures.push(e.message));
     try {
       await page.context().route("**/*",async route => {
@@ -64,6 +66,11 @@ try {
         if (!authorised && !managed) return route.fulfill({status:401,json:{reconnect:true}});
         if (action === "search" && body.query === "") return route.fulfill({json:extended ? [] : {managed,businessSearch:true}});
         if (action === "search") return route.fulfill({json:searchContacts(pilot.business,body.query)});
+        if (action === "contact") {
+          const contact = pilot.business.contacts.find(item=>item.id === body.contactId);
+          if (pendingDetail) await pendingDetail.promise;
+          return route.fulfill({json:contact});
+        }
         if (action === "disconnect") { authorised = false; return route.fulfill({json:{disconnected:true}}); }
         if (action === "preview") {
           const c = pilot.business.contacts[0];
@@ -92,16 +99,19 @@ try {
       assert.deepEqual(qa.snapshot(), before);
       authorised = true;
       await btn(dialog,"Continue").click();
-      await dialog.locator("input").waitFor();
-      assert.equal(await dialog.locator("input").getAttribute("placeholder"),extended ? "Search assigned contacts" : "Search business contacts");
+      const search = dialog.getByRole("searchbox");
+      await search.waitFor();
+      assert.equal(await search.getAttribute("placeholder"),extended ? "Search assigned contacts" : "Search business contacts");
       await btn(dialog,"Close").click();
       await btn(page,"Preview full quote").click();
-      const search = dialog.locator("input");
       await search.waitFor();
       assert.equal(await search.inputValue(),"");
       assert.equal(await search.getAttribute("placeholder"),pilot.example.options[0].name);
       await search.fill(pilot.business.contacts[0].name);
       await dialog.locator(".contact").first().click();
+      assert.equal(await dialog.locator("#siteAddress").inputValue(),pilot.business.contacts[0].address);
+      assert.equal(await dialog.locator("#sitePostcode").inputValue(),"2170");
+      assert.ok(!await dialog.locator("#sitePostcode").isEditable());
       await btn(dialog,"Confirm contact").click();
       if (extended) assert.equal(await dialog.locator('option[value="back"]').count(),0);
       await dialog.locator("select").selectOption(extended ? "extended" : "back");
@@ -118,7 +128,7 @@ try {
         managed = true;
         const start = calls.length;
         await btn(page,"GoHighLevel").click();
-        await dialog.locator("input").waitFor();
+        await search.waitFor();
         assert.equal(await search.getAttribute("placeholder"),"Search business contacts");
         assert.equal(await btn(dialog,"Disconnect HighLevel").count(),0);
         assert.equal(await signIn.count(),0);
@@ -136,6 +146,65 @@ try {
       }
       assert.deepEqual(failures,[]);
       assert.deepEqual(qa.snapshot(),before);
+      if (!extended) {
+        if (!isOwner) authorised = true;
+        const [first,other] = pilot.business.contacts;
+        const original = structuredClone(first);
+        Object.assign(first,{address:"",postcode:""});
+        await btn(page,"Preview full quote").click();
+        await search.fill(first.name);
+        await dialog.locator(".contact").first().click();
+        const code = dialog.locator("#sitePostcode");
+        const address = dialog.locator("#siteAddress");
+        await code.waitFor();
+        assert.equal(await code.inputValue(),"2170");
+        assert.equal(await address.inputValue(),"");
+        await btn(dialog,"Confirm contact").click();
+        await dialog.locator("select").selectOption("back");
+        await btn(dialog,"Review draft").click();
+        assert.equal(await dialog.locator(".amount strong").innerText(),"$1,895.00");
+        assert.match(await dialog.locator(".who").innerText(),/installation postcode\s+2170/i);
+        await btn(dialog,"Close").click();
+        assert.deepEqual(qa.snapshot(),before);
+
+        await btn(page,"GoHighLevel").click();
+        await search.fill(first.name);
+        pendingDetail = Promise.withResolvers();
+        await dialog.locator(".contact").first().click();
+        await dialog.getByText("Checking contact...").waitFor();
+        await search.fill(other.name);
+        await dialog.locator(".contact").first().click();
+        const done = page.waitForResponse(response=>response.url().endsWith("/quote-crm/contact"));
+        pendingDetail.resolve();
+        pendingDetail = null;
+        await done;
+        assert.equal(await address.inputValue(),other.address);
+        await search.fill(first.name);
+        await dialog.locator(".contact").first().click();
+        await code.waitFor();
+        assert.equal(await code.inputValue(),"");
+        assert.equal(await address.inputValue(),"");
+        await btn(dialog,"Create quote").click();
+        await dialog.getByText("Enter a four-digit installation postcode.").waitFor();
+        const manual = isOwner ? "18 Example St, Blacktown NSW 2148" : "";
+        if (manual) await address.fill(manual);
+        else await code.fill("2148");
+        assert.equal(await code.inputValue(),"2148");
+        assert.ok(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth + 1));
+        await btn(dialog,"Create quote").click();
+        await dialog.waitFor({state:"hidden"});
+        assert.equal(await page.locator("#essPostcode").inputValue(),"2148");
+        assert.equal(await page.locator("#address").inputValue(),"");
+        await page.waitForFunction(()=>window.__calculatorCanRefresh?.());
+        const saved = qa.snapshot();
+        const added = saved.options.find(opt=>opt.highLevelSite);
+        assert.deepEqual(added?.highLevelSite,{businessId:pilot.business.id,contactId:first.id,postcode:"2148",address:manual});
+        assert.deepEqual(saved.rows,before.rows);
+        assert.deepEqual(saved.options.filter(opt=>opt.id !== added.id),before.options);
+        assert.deepEqual(failures,[]);
+        Object.assign(first,original);
+        console.log("PASS",mobile ? "mobile manual address" : "desktop postcode only","draft, race, new quote persistence, existing quote unchanged");
+      }
       console.log("PASS",company.key,"on-demand launcher, simulated sign-in, contact selection, preview, disconnect, no quote changes");
     } catch (e) { console.error(calls,failures,await page.locator("dialog[open]").allInnerTexts()); throw e; }
     finally { await page.close(); await qa.close(); }

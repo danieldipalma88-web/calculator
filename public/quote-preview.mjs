@@ -2,6 +2,12 @@
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const format = value => money(value / 100);
+const trailingPostcode = value => value.trim().match(/\b(\d{4})(?:,? Australia)?$/i)?.[1];
+const siteLine = ({address, postcode}) => !address ? postcode :
+  trailingPostcode(address) ? address : address + " " + postcode;
+const contactCard = contact => `<strong>${escape(contact.name)}</strong>
+  <span>${escape(contact.address || contact.postcode)}</span>
+  <span>${escape([contact.email, contact.phone].filter(Boolean).join(" \u00b7 "))}</span>`;
 let active = false;
 
 async function load(path, body, signal) {
@@ -61,7 +67,7 @@ function documentMarkup(draft) {
       <div class="ref"><b>Local draft</b><span>${escape(reference)}</span></div></header>
     <div class="who"><div><small>Prepared for</small><strong>${escape(contact.name)}</strong>
       <span>${escape(contact.email)}</span><span>${escape(contact.phone)}</span></div>
-      <div><small>Installation address</small><strong>${escape(contact.address)}</strong></div></div>
+      <div><small>${contact.address ? "Installation address" : "Installation postcode"}</small><strong>${escape(contact.address || contact.postcode)}</strong></div></div>
     <h3>${escape(template)}</h3>
     ${lines.map(line => `<div class="item">
       <div><strong>1 &times; ${escape([line.brand, line.size, line.series].filter(Boolean).join(" "))}</strong>
@@ -84,7 +90,7 @@ function mapping(draft) {
   return `<details><summary>HighLevel field preview</summary>
     <p>${escape(draft.folder)} &middot; ${escape(draft.pipeline)} &middot; No changes made</p>
     <div class="pair"><span>contact.name</span><b>${escape(draft.contact.name)}</b></div>
-    <div class="pair"><span>contact.full_address</span><b>${escape(draft.contact.address)}</b></div>
+    <div class="pair"><span>${draft.contact.address ? "Installation address" : "Installation postcode"}</span><b>${escape(draft.contact.address || draft.contact.postcode)}</b></div>
     ${entries.length ? entries.map(([key, value]) =>
       `<div class="pair"><span>${escape(key)}</span><b>${escape(value)}</b></div>`).join("") :
       "<p>This option needs more than one brand or three model slots. All systems stay on the draft only.</p>"}
@@ -164,7 +170,7 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
       };
     };
 
-    let selected;
+    let selected, site;
     let managed = false;
     let searchHint = "Search sample contacts";
     if (connected) {
@@ -208,12 +214,25 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
         <label for="search">Name, email or phone</label>
         <input id="search" type="search" maxlength="75" autocomplete="off" placeholder="${searchHint}">
         <div id="results" aria-live="polite"></div>
+        ${connected ? `<div id="location" hidden>
+          <label for="sitePostcode">Installation postcode</label>
+          <input id="sitePostcode" inputmode="numeric" maxlength="4" autocomplete="off" required>
+          <label for="siteAddress">Installation address <span>(optional)</span></label>
+          <input id="siteAddress" maxlength="240" autocomplete="off" placeholder="Street and suburb">
+        </div>` : ""}
         ${connected && !managed ? '<button id="disconnect">Disconnect HighLevel</button>' : ""}`;
       if (connected && !managed) get("disconnect").onclick = async () => {
         try { await api("disconnect", {}); dialog.close(); }
         catch (error) { message(error.message); }
       };
       const search = get("search");
+      const location = get("location");
+      const address = get("siteAddress");
+      const postcode = get("sitePostcode");
+      if (connected) address.oninput = () => {
+        const pasted = trailingPostcode(address.value);
+        if (pasted && !postcode.readOnly && address.value.trim() !== pasted) postcode.value = pasted;
+      };
       let revision = 0, timer;
       const find = async version => {
         const results = get("results");
@@ -226,31 +245,80 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
           const contacts = await api("search", { query: search.value });
           if (version !== revision || !dialog.open) return;
           results.textContent = contacts.length ? "" : "No matching contacts in this business.";
-          for (const contact of contacts) {
+          for (const result of contacts) {
             const item = document.createElement("button");
             item.className = "contact";
-            item.innerHTML = `<strong>${escape(contact.name)}</strong><span>${escape(contact.address)}</span>
-              <span>${escape(contact.email)} &middot; ${escape(contact.phone)}</span>`;
-            item.onclick = () => {
-              if (connected && (!contact.address || !contact.email || (id && contact.name !== snapshot.name))) {
-                actions.hidden = true;
-                message(!contact.address || !contact.email ? "Check the email and NSW address in HighLevel." :
-                  "The contact must match the name on the saved quote.");
+            item.innerHTML = contactCard(result);
+            item.onclick = async () => {
+              const selection = ++revision;
+              const saved = id && optionDefById(id)?.highLevelSite;
+              if (id && (result.name !== snapshot.name || (saved &&
+                  (saved.businessId !== snapshot.businessId || saved.contactId !== result.id)))) {
+                message("Choose the matching contact for this quote.");
                 return;
               }
+              let contact = result;
               message("");
-              results.querySelectorAll("button").forEach(el => el.setAttribute("aria-pressed", String(el === item)));
+              if (connected && !result.outsideNSW && (!result.address || result.hasStreet === false || !result.postcode)) {
+                item.disabled = true;
+                item.textContent = "Checking contact...";
+                try {
+                  contact = await api("contact", { contactId: result.id });
+                  if (selection !== revision || !dialog.open) return;
+                  if (contact.id !== result.id || contact.name !== result.name)
+                    throw new Error("The contact changed. Search again.");
+                } catch (error) {
+                  if (selection === revision) message(error.message);
+                  return;
+                } finally {
+                  item.disabled = false;
+                  item.innerHTML = contactCard(result);
+                }
+              }
+              if (connected) {
+                const row = id && quoteChoiceRows(id)[0];
+                postcode.value = row ? row.postcode : contact.postcode;
+                postcode.readOnly = !!row;
+                const different = contact.postcode && contact.postcode !== postcode.value;
+                if (different) {
+                  message("The HighLevel postcode differs from this quote. Check the saved installation postcode.");
+                  return;
+                }
+                const original = row?.state?.address || (saved?.postcode === postcode.value ? saved.address : contact.address);
+                address.readOnly = !!row?.state?.address;
+                address.value = original || "";
+                const summary = document.createElement("div");
+                summary.className = "person";
+                summary.innerHTML = contactCard({ ...contact, address:"", postcode:"" });
+                results.replaceChildren(summary);
+                location.hidden = false;
+                if (contact.outsideNSW) message("This contact has a non-NSW address. Enter the NSW installation postcode.");
+                if (!postcode.value) postcode.focus();
+                else address.scrollIntoView({ block:"nearest" });
+              }
               action(id ? "Confirm contact" : (connected ? "Create quote" : "Create local quote"), () => {
+                if (connected) {
+                  const code = postcode.value.trim();
+                  if (!/^(?!0000)\d{4}$/.test(code)) {
+                    postcode.focus();
+                    throw new Error("Enter a four-digit installation postcode.");
+                  }
+                  if (contact.postcode && code !== contact.postcode)
+                    throw new Error("The installation postcode differs from the HighLevel contact.");
+                  const pasted = trailingPostcode(address.value);
+                  if ((pasted && pasted !== code) || address.value.length > 240 || /[<>]/.test(address.value))
+                    throw new Error("Check the installation address or leave it blank.");
+                  site = { postcode: code, address: address.value.trim() === code ? "" : address.value.trim() };
+                }
                 if (id) { selected = contact; settings(); return; }
                 if (multiSplitViewActive() || !["split", "ducted"].includes(systemType))
                   throw new Error("Open Split System or Ducted to start a full quote.");
-                // These hidden legacy inputs are shared by all options, not tied to this contact.
-                // Keep the new identity on the option and recheck the CRM address at preview.
+                // Never put an installation address in the legacy fields shared by other customers.
                 for (const key of ["customer", "address", "date"]) document.getElementById(key).value = "";
-                createNewOptionNow(contact.name, true);
-                const postcode = document.getElementById("essPostcode");
-                postcode.value = contact.postcode;
-                postcode.dispatchEvent(new Event("input", { bubbles: true }));
+                createNewOptionNow(contact.name, true, site && { ...site, businessId: snapshot.businessId, contactId: contact.id });
+                const input = document.getElementById("essPostcode");
+                input.value = site?.postcode || contact.postcode;
+                input.dispatchEvent(new Event("input", { bubbles: true }));
                 dialog.close();
               });
             };
@@ -260,6 +328,9 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
       };
       search.oninput = () => {
         clearTimeout(timer);
+        message("");
+        if (location) location.hidden = true;
+        site = undefined;
         actions.hidden = true;
         get("results").replaceChildren();
         const version = ++revision;
@@ -287,8 +358,8 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
       const contact = selected;
       dialog.classList.remove("wide");
       main.innerHTML = `<p class="company">${escape(business)}</p>
-        <div class="person"><strong>${escape(contact.name)}</strong><span>${escape(contact.address)}</span>
-          <span>${escape(contact.email)} &middot; ${escape(contact.phone)}</span></div>
+        <div class="person"><strong>${escape(contact.name)}</strong><span>${escape(site ? siteLine(site) : contact.address)}</span>
+          <span>${escape([contact.email, contact.phone].filter(Boolean).join(" \u00b7 "))}</span></div>
         <div class="pair"><strong>${escape(snapshot.optionName)}</strong><span>${rows.length} system${rows.length === 1 ? "" : "s"}</span></div>
         ${rows.map(row => `<div class="pair"><span>${escape(row.brand)}</span><b>${escape(row.model)}</b></div>`).join("")}
         <div class="pair sum"><b>Total including GST</b><b>${snapshot.displayedTotal}</b></div>
@@ -301,7 +372,8 @@ export async function openQuotePreview(id, connected = false, loginEmail = "") {
         if (split && !template) throw new Error("Choose the installation layout.");
         const build = async () => {
           const draft = await api("preview", { ...snapshot, contactId: contact.id, template,
-            ...(connected && { confirmedAddress: contact.address, confirmedEmail: contact.email, confirmedPhone: contact.phone })
+            ...(connected && { site, confirmedPostcode: contact.postcode, confirmedAddress: contact.address,
+              confirmedEmail: contact.email, confirmedPhone: contact.phone })
           });
           draft.sample = !connected;
           verify();

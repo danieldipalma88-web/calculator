@@ -13295,9 +13295,10 @@ function currentAddOptionId(){
 function createNewOption(selectIt){
   openQuoteNameModal({mode:'create',selectIt:selectIt!==false});
 }
-function createNewOptionNow(name,selectIt){
+function createNewOptionNow(name,selectIt,highLevelSite){
   ensureOptionDefs();
   const opt={id:'option_'+Date.now()+'_'+Math.floor(Math.random()*1000),name:String(name||'').trim(),syncUpdatedAt:Date.now()};
+  if(highLevelSite) opt.highLevelSite=highLevelSite;
   quoteOptionDefs.push(opt); persistOptionDefs(); renderOptionSelectors();
   if(selectIt){releaseLoadedTclPriceForDestination(opt.id);syncAddOptionSelects(opt.id);render();}
   updateMainOptionNameInput();

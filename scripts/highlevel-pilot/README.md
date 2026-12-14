@@ -82,6 +82,13 @@ Revoke in the Green Energy private integration settings to stop access, then
 remove the variable and redeploy to restore the previous OAuth-only behaviour.
 Salesperson and Jimmy's sessions never use this connection.
 
+When the selected search result lacks a street or postcode, fetch only that
+contact through the same authorised reader. A postcode is enough for a draft.
+New quotes keep optional installation details on the option, bound to the
+business and contact ID, never in the calculator's shared address input.
+Preview and download recheck the contact, quote and every priced postcode;
+manual details are not saved to HighLevel or accepted as won-job verification.
+
 Before enabling customer delivery, verify the specific template version,
 deposit, acceptance terms, installation scope, selected contact and opportunity,
 actual rendered total and GST in a test account, automation behaviour and

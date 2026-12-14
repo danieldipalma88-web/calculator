@@ -40,7 +40,7 @@ async function workspace(id: unknown) {
 export async function POST(request: Request, context: Context) {
   const config = configuration();
   const { action } = await context.params;
-  if (!config || !["connect", "disconnect", "search", "preview"].includes(action)) return json({}, 404);
+  if (!config || !["connect", "disconnect", "search", "contact", "preview"].includes(action)) return json({}, 404);
   if (new URL(request.url).origin !== calculatorOrigin || request.headers.get("origin") !== calculatorOrigin ||
       request.headers.get("content-type") !== "application/json") return json({}, 403);
   try {
@@ -81,9 +81,11 @@ export async function POST(request: Request, context: Context) {
     }
     if (action === "search") return json(await client.search(String(body.query || "").trim()));
     const contact = await client.contact(String(body.contactId || ""));
-    if (!contact.address || !contact.email || contact.address !== body.confirmedAddress ||
+    if (action === "contact") return json(contact);
+    if (contact.address !== body.confirmedAddress ||
+        (body.site !== undefined && contact.postcode !== body.confirmedPostcode) ||
         contact.email !== body.confirmedEmail || contact.phone !== body.confirmedPhone) {
-      return json({ error: "Recheck the customer and installation address in HighLevel." }, 409);
+      return json({ error: "The HighLevel contact changed. Select the contact again." }, 409);
     }
     // Read only the user's active quote arrays, never backups or other users' records.
     const saved = await db.from("user_calculator_data")

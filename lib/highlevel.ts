@@ -159,13 +159,23 @@ function contactReader(headers: { Authorization: string }, business: Business, s
     && typeof c.id === "string" && identifier.test(c.id) && !c.deleted;
   const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
   const project = (c: RecordData) => {
-    const postcode = clean(c.postalCode);
-    const street = clean(c.address1);
+    // Search v3 calls this "address"; the single-contact endpoint uses "address1".
+    const street = clean(c.address1) || clean(c.address);
     const city = clean(c.city);
-    const nsw = /^(NSW|New South Wales)$/i.test(clean(c.state)) && /^(AU|Australia)$/i.test(clean(c.country));
+    const state = clean(c.state);
+    const country = clean(c.country);
+    const outsideNSW = (!!state && !/^(NSW|New South Wales)$/i.test(state)) ||
+      (!!country && !/^(AU|Australia)$/i.test(country));
+    const postal = clean(c.postalCode);
+    const embedded = street.match(/\b(?:NSW|New South Wales)[, ]+(\d{4})(?:,? Australia)?$/i)?.[1];
+    const postcode = outsideNSW ? "" : /^\d{4}$/.test(postal) ? postal : embedded || "";
+    let address = street;
+    if (city && !street.toLowerCase().includes(city.toLowerCase())) address = [street, city].filter(Boolean).join(", ");
+    if (address && state && !/\b(?:NSW|New South Wales)\b/i.test(address)) address += " NSW";
+    if (address && postcode && !embedded) address += " " + postcode;
     return { id: clean(c.id), name: [clean(c.firstName), clean(c.lastName)].filter(Boolean).join(" "),
       email: clean(c.email), phone: clean(c.phone), postcode,
-      address: nsw && street && city && /^\d{4}$/.test(postcode) ? street + ", " + city + " NSW " + postcode : "" };
+      address: outsideNSW ? "" : address, outsideNSW, hasStreet: !!street && !outsideNSW };
   };
   return {
     async search(query: string) {
